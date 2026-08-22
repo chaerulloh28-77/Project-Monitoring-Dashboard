@@ -1,0 +1,6 @@
+{
+  "name": "Project Monitoring Dashboard",
+  "description": "Comprehensive project monitoring dashboard with real-time analytics, interconnected monitoring modules, full CRUD operations, interactive charts (Pie, Line, Curve Area, Bar), and Excel/PDF reporting.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

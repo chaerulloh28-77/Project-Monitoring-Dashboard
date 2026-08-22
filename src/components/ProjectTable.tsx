@@ -1,0 +1,669 @@
+import { FC, useState, useMemo } from 'react';
+import {
+  Search,
+  Plus,
+  Trash2,
+  Edit,
+  Eye,
+  Download,
+  Filter,
+  ArrowUpDown,
+  ChevronLeft,
+  ChevronRight,
+  Package,
+  Layers,
+  Copy,
+  SlidersHorizontal,
+  CheckCircle2,
+  Clock,
+  AlertTriangle,
+  FileSpreadsheet
+} from 'lucide-react';
+import { ProjectItem, FilterState } from '../types';
+
+interface ProjectTableProps {
+  projects: ProjectItem[];
+  filters: FilterState;
+  onFilterChange: (key: keyof FilterState, value: string) => void;
+  onResetFilters: () => void;
+  onAddNew: () => void;
+  onEdit: (project: ProjectItem) => void;
+  onDelete: (id: string) => void;
+  onViewDetail: (project: ProjectItem) => void;
+  onOpenMaterialModal: (project: ProjectItem) => void;
+  onOpenExportModal: () => void;
+  onDuplicate: (project: ProjectItem) => void;
+  selectedIds: string[];
+  onToggleSelect: (id: string) => void;
+  onSelectAll: (ids: string[]) => void;
+  onBulkDelete: () => void;
+}
+
+export const ProjectTable: FC<ProjectTableProps> = ({
+  projects,
+  filters,
+  onFilterChange,
+  onResetFilters,
+  onAddNew,
+  onEdit,
+  onDelete,
+  onViewDetail,
+  onOpenMaterialModal,
+  onOpenExportModal,
+  onDuplicate,
+  selectedIds,
+  onToggleSelect,
+  onSelectAll,
+  onBulkDelete
+}) => {
+  const [currentPage, setCurrentPage] = useState(1);
+  const [itemsPerPage, setItemsPerPage] = useState(15);
+  const [sortField, setSortField] = useState<keyof ProjectItem>('projectDefinition');
+  const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('asc');
+  const [showAdvancedFilters, setShowAdvancedFilters] = useState(false);
+
+  // Extract unique vendors for filtering
+  const vendorList = useMemo(() => {
+    const set = new Set<string>();
+    projects.forEach(p => {
+      if (p.vendorName) set.add(p.vendorName);
+    });
+    return Array.from(set).sort();
+  }, [projects]);
+
+  // Filter projects based on current filter states
+  const filteredProjects = useMemo(() => {
+    return projects.filter((p) => {
+      // Search term
+      if (filters.search) {
+        const q = filters.search.toLowerCase();
+        const matchId = p.id?.toLowerCase().includes(q);
+        const matchDef = p.projectDefinition?.toLowerCase().includes(q);
+        const matchDesc = p.projectDescription?.toLowerCase().includes(q);
+        const matchVendor = p.vendorName?.toLowerCase().includes(q);
+        const matchRemarks = p.updateRemarks?.toLowerCase().includes(q);
+        if (!matchId && !matchDef && !matchDesc && !matchVendor && !matchRemarks) {
+          return false;
+        }
+      }
+
+      // Area filter
+      if (filters.area && p.area !== filters.area) return false;
+
+      // SAP filter
+      if (filters.sap && p.sap !== filters.sap) return false;
+
+      // Year filter
+      if (filters.year && String(p.years) !== filters.year) return false;
+
+      // Project status
+      if (filters.projectStatus && p.projectStatus !== filters.projectStatus) return false;
+
+      // CO activity
+      if (filters.coActivity && p.coActivity !== filters.coActivity) return false;
+
+      // CO type
+      if (filters.coType) {
+        if (filters.coType === 'FO' && p.coType !== 'FO') return false;
+        if (filters.coType === 'Coax' && p.coType !== 'Coax') return false;
+        if (filters.coType === 'Fo & Coax' && p.coType !== 'Fo & Coax') return false;
+        if (filters.coType === 'On Plan' && p.coType !== 'On Plan') return false;
+      }
+
+      // Vendor filter
+      if (filters.vendor && p.vendorName !== filters.vendor) return false;
+
+      // Civil work filter
+      if (filters.civilWork && p.civilWork !== filters.civilWork) return false;
+
+      // Cable pull filter
+      if (filters.cablePull && p.cablePull !== filters.cablePull) return false;
+
+      return true;
+    });
+  }, [projects, filters]);
+
+  // Sort projects
+  const sortedProjects = useMemo(() => {
+    return [...filteredProjects].sort((a, b) => {
+      const valA = a[sortField] ?? '';
+      const valB = b[sortField] ?? '';
+
+      if (typeof valA === 'number' && typeof valB === 'number') {
+        return sortOrder === 'asc' ? valA - valB : valB - valA;
+      }
+
+      const strA = String(valA).toLowerCase();
+      const strB = String(valB).toLowerCase();
+      return sortOrder === 'asc' ? strA.localeCompare(strB) : strB.localeCompare(strA);
+    });
+  }, [filteredProjects, sortField, sortOrder]);
+
+  // Pagination calculation
+  const totalPages = Math.ceil(sortedProjects.length / itemsPerPage) || 1;
+  const currentRecords = useMemo(() => {
+    const start = (currentPage - 1) * itemsPerPage;
+    return sortedProjects.slice(start, start + itemsPerPage);
+  }, [sortedProjects, currentPage, itemsPerPage]);
+
+  const handleSort = (field: keyof ProjectItem) => {
+    if (sortField === field) {
+      setSortOrder(sortOrder === 'asc' ? 'desc' : 'asc');
+    } else {
+      setSortField(field);
+      setSortOrder('asc');
+    }
+  };
+
+  const isAllCurrentSelected = currentRecords.length > 0 && currentRecords.every(p => selectedIds.includes(p.id));
+
+  return (
+    <div id="project-table-container" className="bg-slate-900/90 backdrop-blur-md rounded-2xl border border-slate-800 shadow-2xl p-5 space-y-4">
+      {/* Header & Controls Toolbar */}
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div>
+          <div className="flex items-center gap-2">
+            <h2 className="text-lg font-bold text-slate-100">
+              Project Monitoring Master Ledger
+            </h2>
+            <span className="px-2.5 py-0.5 rounded-full bg-blue-600/20 text-blue-400 border border-blue-500/30 text-xs font-semibold">
+              {filteredProjects.length} filtered / {projects.length} total
+            </span>
+          </div>
+          <p className="text-xs text-slate-400 mt-0.5">
+            Real-time interconnected CRUD operations for telecom network fiber & coax relocation.
+          </p>
+        </div>
+
+        {/* Action Buttons */}
+        <div className="flex flex-wrap items-center gap-2">
+          {selectedIds.length > 0 && (
+            <button
+              id="btn-bulk-delete"
+              onClick={onBulkDelete}
+              className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-semibold shadow-lg shadow-rose-950/40 transition"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+              <span>Delete ({selectedIds.length})</span>
+            </button>
+          )}
+
+          <button
+            id="btn-toggle-advanced-filter"
+            onClick={() => setShowAdvancedFilters(!showAdvancedFilters)}
+            className={`flex items-center gap-1.5 px-3 py-2 rounded-xl border text-xs font-semibold transition ${
+              showAdvancedFilters
+                ? 'bg-indigo-600/20 border-indigo-500 text-indigo-300'
+                : 'bg-slate-800 border-slate-700 text-slate-300 hover:bg-slate-700'
+            }`}
+          >
+            <SlidersHorizontal className="w-3.5 h-3.5" />
+            <span>Filters</span>
+          </button>
+
+          <button
+            id="btn-open-export"
+            onClick={onOpenExportModal}
+            className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 border border-emerald-500/40 text-xs font-semibold transition"
+          >
+            <Download className="w-3.5 h-3.5" />
+            <span>Download / Export</span>
+          </button>
+
+          <button
+            id="btn-add-new-project"
+            onClick={onAddNew}
+            className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white text-xs font-bold shadow-lg shadow-blue-600/30 transition transform active:scale-95"
+          >
+            <Plus className="w-4 h-4" />
+            <span>Input Project Baru</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Search and Quick Filters Bar */}
+      <div className="grid grid-cols-1 md:grid-cols-12 gap-3">
+        {/* Search input */}
+        <div className="md:col-span-6 relative">
+          <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+          <input
+            id="input-table-search"
+            type="text"
+            placeholder="Cari Project ID, Definition, Nama Vendor, Lokasi, atau Remarks..."
+            value={filters.search}
+            onChange={(e) => onFilterChange('search', e.target.value)}
+            className="w-full pl-10 pr-4 py-2 bg-slate-950/70 border border-slate-700 rounded-xl text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition"
+          />
+        </div>
+
+        {/* Quick Area Filter */}
+        <div className="md:col-span-2">
+          <select
+            id="select-filter-area"
+            value={filters.area}
+            onChange={(e) => onFilterChange('area', e.target.value)}
+            className="w-full px-3 py-2 bg-slate-950/70 border border-slate-700 rounded-xl text-xs text-slate-200 focus:outline-none focus:border-blue-500"
+          >
+            <option value="">All Area (Jabo 1-3)</option>
+            <option value="Jabo 1">Jabo 1</option>
+            <option value="Jabo 2">Jabo 2</option>
+            <option value="Jabo 3">Jabo 3</option>
+          </select>
+        </div>
+
+        {/* Quick SAP Filter */}
+        <div className="md:col-span-2">
+          <select
+            id="select-filter-sap"
+            value={filters.sap}
+            onChange={(e) => onFilterChange('sap', e.target.value)}
+            className="w-full px-3 py-2 bg-slate-950/70 border border-slate-700 rounded-xl text-xs text-slate-200 focus:outline-none focus:border-blue-500"
+          >
+            <option value="">All SAP Status</option>
+            <option value="UP">SAP UP</option>
+            <option value="NY">SAP NY (Not Yet)</option>
+          </select>
+        </div>
+
+        {/* Quick Status Filter */}
+        <div className="md:col-span-2">
+          <select
+            id="select-filter-status"
+            value={filters.projectStatus}
+            onChange={(e) => onFilterChange('projectStatus', e.target.value)}
+            className="w-full px-3 py-2 bg-slate-950/70 border border-slate-700 rounded-xl text-xs text-slate-200 focus:outline-none focus:border-blue-500"
+          >
+            <option value="">All Project Status</option>
+            <option value="Open">Open</option>
+            <option value="Closed">Closed</option>
+          </select>
+        </div>
+      </div>
+
+      {/* Advanced Filter Collapsible Bar */}
+      {showAdvancedFilters && (
+        <div className="p-4 bg-slate-950/80 rounded-xl border border-slate-800 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3 animate-in fade-in duration-200">
+          <div>
+            <label className="text-[11px] font-medium text-slate-400 block mb-1">CO Activity</label>
+            <select
+              id="select-filter-co-activity"
+              value={filters.coActivity}
+              onChange={(e) => onFilterChange('coActivity', e.target.value)}
+              className="w-full px-2.5 py-1.5 bg-slate-900 border border-slate-700 rounded-lg text-xs text-slate-200 focus:outline-none focus:border-blue-500"
+            >
+              <option value="">All CO Activity</option>
+              <option value="Done">Done</option>
+              <option value="On Going">On Going</option>
+              <option value="Not Yet">Not Yet</option>
+            </select>
+          </div>
+
+          <div>
+            <label className="text-[11px] font-medium text-slate-400 block mb-1">CO Type</label>
+            <select
+              id="select-filter-co-type"
+              value={filters.coType}
+              onChange={(e) => onFilterChange('coType', e.target.value)}
+              className="w-full px-2.5 py-1.5 bg-slate-900 border border-slate-700 rounded-lg text-xs text-slate-200 focus:outline-none focus:border-blue-500"
+            >
+              <option value="">All CO Types</option>
+              <option value="FO">FO Only</option>
+              <option value="Coax">Coax Only</option>
+              <option value="Fo & Coax">FO & Coax</option>
+              <option value="On Plan">On Plan</option>
+            </select>
+          </div>
+
+          <div>
+            <label className="text-[11px] font-medium text-slate-400 block mb-1">Vendor Partner</label>
+            <select
+              id="select-filter-vendor"
+              value={filters.vendor}
+              onChange={(e) => onFilterChange('vendor', e.target.value)}
+              className="w-full px-2.5 py-1.5 bg-slate-900 border border-slate-700 rounded-lg text-xs text-slate-200 focus:outline-none focus:border-blue-500"
+            >
+              <option value="">All Vendors</option>
+              {vendorList.map(v => (
+                <option key={v} value={v}>{v}</option>
+              ))}
+            </select>
+          </div>
+
+          <div className="flex items-end">
+            <button
+              id="btn-reset-advanced-filter"
+              onClick={onResetFilters}
+              className="w-full py-1.5 px-3 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold transition border border-slate-700"
+            >
+              Reset All Filters
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Main Table */}
+      <div className="overflow-x-auto rounded-xl border border-slate-800">
+        <table className="w-full text-left text-xs text-slate-300">
+          <thead className="bg-slate-950/90 text-slate-400 uppercase tracking-wider font-semibold border-b border-slate-800">
+            <tr>
+              <th className="p-3 w-10 text-center">
+                <input
+                  type="checkbox"
+                  checked={isAllCurrentSelected}
+                  onChange={() => {
+                    const pageIds = currentRecords.map(p => p.id);
+                    onSelectAll(pageIds);
+                  }}
+                  className="rounded bg-slate-900 border-slate-700 text-blue-600 focus:ring-0 cursor-pointer"
+                />
+              </th>
+              <th className="p-3 cursor-pointer hover:text-slate-200" onClick={() => handleSort('projectDefinition')}>
+                <div className="flex items-center gap-1">
+                  <span>Project Def & Area</span>
+                  <ArrowUpDown className="w-3 h-3" />
+                </div>
+              </th>
+              <th className="p-3 cursor-pointer hover:text-slate-200" onClick={() => handleSort('projectDescription')}>
+                <div className="flex items-center gap-1">
+                  <span>Deskripsi Pekerjaan</span>
+                  <ArrowUpDown className="w-3 h-3" />
+                </div>
+              </th>
+              <th className="p-3 cursor-pointer hover:text-slate-200" onClick={() => handleSort('vendorName')}>
+                <div className="flex items-center gap-1">
+                  <span>Vendor Partner</span>
+                  <ArrowUpDown className="w-3 h-3" />
+                </div>
+              </th>
+              <th className="p-3 text-center cursor-pointer hover:text-slate-200" onClick={() => handleSort('sap')}>
+                <div className="flex items-center justify-center gap-1">
+                  <span>SAP</span>
+                  <ArrowUpDown className="w-3 h-3" />
+                </div>
+              </th>
+              <th className="p-3 text-center">PO & Civil</th>
+              <th className="p-3 text-center cursor-pointer hover:text-slate-200" onClick={() => handleSort('coActivity')}>
+                <div className="flex items-center justify-center gap-1">
+                  <span>CO Activity</span>
+                  <ArrowUpDown className="w-3 h-3" />
+                </div>
+              </th>
+              <th className="p-3 text-center cursor-pointer hover:text-slate-200" onClick={() => handleSort('phaseCompletedFO')}>
+                <div className="flex items-center justify-center gap-1">
+                  <span>Phase FO</span>
+                  <ArrowUpDown className="w-3 h-3" />
+                </div>
+              </th>
+              <th className="p-3 text-center cursor-pointer hover:text-slate-200" onClick={() => handleSort('projectStatus')}>
+                <div className="flex items-center justify-center gap-1">
+                  <span>Status</span>
+                  <ArrowUpDown className="w-3 h-3" />
+                </div>
+              </th>
+              <th className="p-3 text-right">Aksi CRUD</th>
+            </tr>
+          </thead>
+
+          <tbody className="divide-y divide-slate-800/60 bg-slate-900/40">
+            {currentRecords.length === 0 ? (
+              <tr>
+                <td colSpan={10} className="p-8 text-center text-slate-500">
+                  <div className="flex flex-col items-center justify-center gap-2">
+                    <AlertTriangle className="w-8 h-8 text-amber-500/60" />
+                    <span className="text-sm font-medium">Tidak ada project yang sesuai dengan filter.</span>
+                    <button
+                      onClick={onResetFilters}
+                      className="mt-1 px-3 py-1 bg-slate-800 hover:bg-slate-700 text-xs rounded-lg text-slate-300 font-semibold"
+                    >
+                      Reset Filter
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            ) : (
+              currentRecords.map((p) => {
+                const isSelected = selectedIds.includes(p.id);
+
+                return (
+                  <tr
+                    key={p.id}
+                    className={`hover:bg-slate-800/40 transition duration-150 ${
+                      isSelected ? 'bg-blue-950/20' : ''
+                    }`}
+                  >
+                    {/* Checkbox */}
+                    <td className="p-3 text-center">
+                      <input
+                        type="checkbox"
+                        checked={isSelected}
+                        onChange={() => onToggleSelect(p.id)}
+                        className="rounded bg-slate-900 border-slate-700 text-blue-600 focus:ring-0 cursor-pointer"
+                      />
+                    </td>
+
+                    {/* Project Def & Area */}
+                    <td className="p-3">
+                      <div className="font-mono font-bold text-blue-400 flex items-center gap-1.5">
+                        <span>{p.projectDefinition}</span>
+                        <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-400 border border-slate-700">
+                          {p.years}
+                        </span>
+                      </div>
+                      <div className="text-[11px] text-slate-400 flex items-center gap-1 mt-0.5">
+                        <span className="font-semibold text-slate-300">{p.area}</span>
+                        {p.months && <span>• {p.months}</span>}
+                      </div>
+                    </td>
+
+                    {/* Description & Remarks */}
+                    <td className="p-3 max-w-xs">
+                      <div className="font-medium text-slate-200 truncate" title={p.projectDescription}>
+                        {p.projectDescription}
+                      </div>
+                      {p.updateRemarks && (
+                        <div className="text-[10px] text-slate-400 truncate mt-0.5 italic" title={p.updateRemarks}>
+                          Remarks: {p.updateRemarks}
+                        </div>
+                      )}
+                    </td>
+
+                    {/* Vendor Name */}
+                    <td className="p-3 max-w-[180px]">
+                      <div className="font-semibold text-slate-300 truncate" title={p.vendorName}>
+                        {p.vendorName || '-'}
+                      </div>
+                      <div className="text-[10px] text-purple-400 flex items-center gap-1">
+                        <span>{p.coType}</span>
+                        {p.material?.nomorMR && <span>(MR: {p.material.nomorMR})</span>}
+                      </div>
+                    </td>
+
+                    {/* SAP Status */}
+                    <td className="p-3 text-center">
+                      <span
+                        className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                          p.sap === 'UP'
+                            ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
+                            : 'bg-amber-500/20 text-amber-300 border border-amber-500/40'
+                        }`}
+                      >
+                        {p.sap === 'UP' ? 'UP' : 'NY'}
+                      </span>
+                    </td>
+
+                    {/* PO & Civil Work */}
+                    <td className="p-3 text-center">
+                      <div className="flex flex-col items-center gap-1">
+                        <span className={`text-[10px] px-1.5 py-0.5 rounded font-mono ${
+                          p.poStatus === 'RELEASED' ? 'bg-blue-500/20 text-blue-300' : 'bg-slate-800 text-slate-400'
+                        }`}>
+                          PO: {p.poStatus || 'N/A'}
+                        </span>
+                        <span className={`text-[9px] ${
+                          p.civilWork === 'Done' ? 'text-emerald-400' : p.civilWork === 'Progress' ? 'text-amber-400' : 'text-slate-500'
+                        }`}>
+                          Civil: {p.civilWork || 'Not Yet'}
+                        </span>
+                      </div>
+                    </td>
+
+                    {/* CO Activity */}
+                    <td className="p-3 text-center">
+                      <span
+                        className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-semibold ${
+                          p.coActivity === 'Done'
+                            ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/30'
+                            : p.coActivity === 'On Going'
+                            ? 'bg-amber-500/10 text-amber-400 border border-amber-500/30'
+                            : 'bg-rose-500/10 text-rose-400 border border-rose-500/30'
+                        }`}
+                      >
+                        {p.coActivity === 'Done' ? (
+                          <CheckCircle2 className="w-3 h-3" />
+                        ) : p.coActivity === 'On Going' ? (
+                          <Clock className="w-3 h-3" />
+                        ) : (
+                          <AlertTriangle className="w-3 h-3" />
+                        )}
+                        <span>{p.coActivity}</span>
+                      </span>
+                    </td>
+
+                    {/* Phase Completed FO */}
+                    <td className="p-3 text-center">
+                      <div className="font-mono text-slate-200">
+                        <span className="font-bold text-emerald-400">{p.phaseCompletedFO || 0}</span>
+                        <span className="text-slate-500 text-[10px]"> / {p.planPhaseFO || 0}</span>
+                      </div>
+                      <div className="w-16 bg-slate-800 h-1 rounded-full mx-auto mt-1 overflow-hidden">
+                        <div
+                          className="bg-emerald-400 h-full rounded-full"
+                          style={{
+                            width: `${p.planPhaseFO ? Math.min(100, ((p.phaseCompletedFO || 0) / p.planPhaseFO) * 100) : 0}%`
+                          }}
+                        />
+                      </div>
+                    </td>
+
+                    {/* Project Status */}
+                    <td className="p-3 text-center">
+                      <span
+                        className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                          p.projectStatus === 'Closed'
+                            ? 'bg-cyan-500/20 text-cyan-300 border border-cyan-500/40'
+                            : 'bg-blue-500/20 text-blue-300 border border-blue-500/40'
+                        }`}
+                      >
+                        {p.projectStatus}
+                      </span>
+                    </td>
+
+                    {/* CRUD Actions */}
+                    <td className="p-3 text-right">
+                      <div className="flex items-center justify-end gap-1">
+                        <button
+                          id={`btn-view-${p.id}`}
+                          onClick={() => onViewDetail(p)}
+                          title="Lihat Detail Lengkap"
+                          className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 transition"
+                        >
+                          <Eye className="w-3.5 h-3.5" />
+                        </button>
+
+                        <button
+                          id={`btn-material-${p.id}`}
+                          onClick={() => onOpenMaterialModal(p)}
+                          title="Detail Material & Kabel"
+                          className="p-1.5 rounded-lg bg-purple-500/20 hover:bg-purple-500/30 text-purple-300 transition border border-purple-500/30"
+                        >
+                          <Package className="w-3.5 h-3.5" />
+                        </button>
+
+                        <button
+                          id={`btn-edit-${p.id}`}
+                          onClick={() => onEdit(p)}
+                          title="Edit Project"
+                          className="p-1.5 rounded-lg bg-blue-500/20 hover:bg-blue-500/30 text-blue-300 transition border border-blue-500/30"
+                        >
+                          <Edit className="w-3.5 h-3.5" />
+                        </button>
+
+                        <button
+                          id={`btn-duplicate-${p.id}`}
+                          onClick={() => onDuplicate(p)}
+                          title="Duplikasi Project"
+                          className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 transition"
+                        >
+                          <Copy className="w-3.5 h-3.5" />
+                        </button>
+
+                        <button
+                          id={`btn-delete-${p.id}`}
+                          onClick={() => onDelete(p.id)}
+                          title="Hapus Project"
+                          className="p-1.5 rounded-lg bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 transition border border-rose-500/30"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })
+            )}
+          </tbody>
+        </table>
+      </div>
+
+      {/* Pagination & Rows Info */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2 text-xs text-slate-400">
+        <div className="flex items-center gap-3">
+          <span>
+            Menampilkan <strong>{sortedProjects.length > 0 ? (currentPage - 1) * itemsPerPage + 1 : 0}</strong>-
+            <strong>{Math.min(currentPage * itemsPerPage, sortedProjects.length)}</strong> dari <strong>{sortedProjects.length}</strong> project
+          </span>
+
+          <div className="flex items-center gap-1.5">
+            <span>Per halaman:</span>
+            <select
+              value={itemsPerPage}
+              onChange={(e) => {
+                setItemsPerPage(Number(e.target.value));
+                setCurrentPage(1);
+              }}
+              className="bg-slate-950 border border-slate-700 rounded-lg px-2 py-1 text-xs text-slate-200"
+            >
+              <option value={10}>10</option>
+              <option value={15}>15</option>
+              <option value={25}>25</option>
+              <option value={50}>50</option>
+            </select>
+          </div>
+        </div>
+
+        {/* Pagination Buttons */}
+        <div className="flex items-center gap-1">
+          <button
+            onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+            disabled={currentPage === 1}
+            className="p-1.5 rounded-lg bg-slate-800 border border-slate-700 text-slate-300 disabled:opacity-40 disabled:cursor-not-allowed hover:bg-slate-700 transition"
+          >
+            <ChevronLeft className="w-4 h-4" />
+          </button>
+
+          <span className="px-3 py-1 rounded-lg bg-slate-950 border border-slate-800 font-semibold text-slate-200">
+            Halaman {currentPage} / {totalPages}
+          </span>
+
+          <button
+            onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+            disabled={currentPage === totalPages}
+            className="p-1.5 rounded-lg bg-slate-800 border border-slate-700 text-slate-300 disabled:opacity-40 disabled:cursor-not-allowed hover:bg-slate-700 transition"
+          >
+            <ChevronRight className="w-4 h-4" />
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};

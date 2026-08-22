@@ -1,0 +1,263 @@
+import { FC } from 'react';
+import {
+  X,
+  Calendar,
+  MapPin,
+  CheckCircle2,
+  AlertCircle,
+  Building,
+  Package,
+  Layers,
+  FileSpreadsheet,
+  Clock,
+  Edit,
+  Trash2
+} from 'lucide-react';
+import { ProjectItem } from '../types';
+
+interface ProjectDetailModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+  project: ProjectItem | null;
+  onEdit: (project: ProjectItem) => void;
+  onDelete: (id: string) => void;
+  onOpenMaterialModal: (project: ProjectItem) => void;
+}
+
+export const ProjectDetailModal: FC<ProjectDetailModalProps> = ({
+  isOpen,
+  onClose,
+  project,
+  onEdit,
+  onDelete,
+  onOpenMaterialModal
+}) => {
+  if (!isOpen || !project) return null;
+
+  const foCompletionRate = project.planPhaseFO
+    ? Math.min(100, Math.round(((project.phaseCompletedFO || 0) / project.planPhaseFO) * 100))
+    : 0;
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm overflow-y-auto">
+      <div className="relative w-full max-w-4xl bg-slate-900 border border-slate-700 rounded-2xl shadow-2xl overflow-hidden my-8 animate-in fade-in zoom-in-95 duration-200">
+        {/* Modal Top Header */}
+        <div className="flex items-center justify-between px-6 py-4 bg-slate-950 border-b border-slate-800">
+          <div className="flex items-center gap-3">
+            <span className="p-2 rounded-xl bg-blue-500/10 text-blue-400 border border-blue-500/20 font-mono font-bold">
+              {project.projectDefinition}
+            </span>
+            <div>
+              <h3 className="text-base font-bold text-slate-100">
+                {project.projectDescription}
+              </h3>
+              <div className="flex items-center gap-2 text-xs text-slate-400 mt-0.5">
+                <span className="flex items-center gap-1 text-slate-300">
+                  <MapPin className="w-3 h-3 text-indigo-400" />
+                  {project.area}
+                </span>
+                <span>•</span>
+                <span className="flex items-center gap-1">
+                  <Calendar className="w-3 h-3 text-slate-400" />
+                  Tahun {project.years} {project.months ? `(${project.months})` : ''}
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => {
+                onClose();
+                onEdit(project);
+              }}
+              className="flex items-center gap-1 px-3 py-1.5 rounded-xl bg-blue-600/20 hover:bg-blue-600/30 text-blue-300 border border-blue-500/30 text-xs font-semibold transition"
+            >
+              <Edit className="w-3.5 h-3.5" />
+              <span>Edit</span>
+            </button>
+            <button
+              onClick={onClose}
+              className="p-2 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 transition"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          </div>
+        </div>
+
+        {/* Modal Body */}
+        <div className="p-6 space-y-6 max-h-[75vh] overflow-y-auto">
+          {/* Top 4 KPI Blocks for this project */}
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+            {/* Area & Periode info */}
+            <div className="p-3 bg-slate-950/80 rounded-xl border border-indigo-900/40">
+              <span className="text-[10px] text-indigo-400 font-semibold block uppercase">Area & Periode</span>
+              <span className="text-sm font-bold text-white block mt-1">{project.area}</span>
+              <span className="text-[11px] text-slate-400">Tahun {project.years}</span>
+            </div>
+
+            {/* SAP & Status info */}
+            <div className="p-3 bg-slate-950/80 rounded-xl border border-emerald-900/40">
+              <span className="text-[10px] text-emerald-400 font-semibold block uppercase">SAP & Status</span>
+              <div className="flex items-center gap-1.5 mt-1">
+                <span className={`px-2 py-0.5 rounded text-xs font-bold ${
+                  project.sap === 'UP' ? 'bg-emerald-500/20 text-emerald-300' : 'bg-amber-500/20 text-amber-300'
+                }`}>
+                  SAP {project.sap}
+                </span>
+                <span className="text-xs text-slate-300 font-medium">({project.projectStatus})</span>
+              </div>
+              <span className="text-[11px] text-slate-400 mt-1 block">
+                FO: {project.phaseCompletedFO || 0}/{project.planPhaseFO || 0} Phase ({foCompletionRate}%)
+              </span>
+            </div>
+
+            {/* CO Activity info */}
+            <div className="p-3 bg-slate-950/80 rounded-xl border border-amber-900/40">
+              <span className="text-[10px] text-amber-400 font-semibold block uppercase">CO Activity</span>
+              <span className={`text-xs font-bold block mt-1 ${
+                project.coActivity === 'Done' ? 'text-emerald-400' : project.coActivity === 'On Going' ? 'text-amber-400' : 'text-rose-400'
+              }`}>
+                {project.coActivity}
+              </span>
+              <span className="text-[11px] text-slate-400">Civil: {project.civilWork}</span>
+            </div>
+
+            {/* CO Type & Cable info */}
+            <div className="p-3 bg-slate-950/80 rounded-xl border border-purple-900/40">
+              <span className="text-[10px] text-purple-400 font-semibold block uppercase">CO Type & Cable</span>
+              <span className="text-sm font-bold text-white block mt-1">{project.coType}</span>
+              <span className="text-[11px] text-purple-300">
+                {project.material?.panjangRelokasi ? `${project.material.panjangRelokasi} m kabel` : 'Belum diisi'}
+              </span>
+            </div>
+          </div>
+
+          {/* Section 1: Detailed Overview Table */}
+          <div className="bg-slate-950/70 p-4 rounded-xl border border-slate-800 space-y-3">
+            <h4 className="text-xs font-bold text-slate-300 uppercase tracking-wider flex items-center gap-1.5">
+              <Building className="w-4 h-4 text-blue-400" />
+              Informasi Pelaksanaan & Vendor Partner
+            </h4>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+              <div className="space-y-2">
+                <div className="flex justify-between py-1 border-b border-slate-800">
+                  <span className="text-slate-400">Nama Vendor:</span>
+                  <span className="font-semibold text-slate-200">{project.vendorName || '-'}</span>
+                </div>
+                <div className="flex justify-between py-1 border-b border-slate-800">
+                  <span className="text-slate-400">PO Status:</span>
+                  <span className="font-semibold text-blue-400">{project.poStatus || '-'}</span>
+                </div>
+                <div className="flex justify-between py-1 border-b border-slate-800">
+                  <span className="text-slate-400">Labour Status SAP:</span>
+                  <span className="font-semibold text-slate-200">{project.labourStatusSAP || '-'}</span>
+                </div>
+                <div className="flex justify-between py-1 border-b border-slate-800">
+                  <span className="text-slate-400">Material Status SAP:</span>
+                  <span className="font-semibold text-slate-200">{project.materialStatusSAP || '-'}</span>
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <div className="flex justify-between py-1 border-b border-slate-800">
+                  <span className="text-slate-400">Civil Work Progress:</span>
+                  <span className="font-semibold text-slate-200">{project.civilWork || '-'}</span>
+                </div>
+                <div className="flex justify-between py-1 border-b border-slate-800">
+                  <span className="text-slate-400">Cable Pulling Progress:</span>
+                  <span className="font-semibold text-slate-200">{project.cablePull || '-'}</span>
+                </div>
+                <div className="flex justify-between py-1 border-b border-slate-800">
+                  <span className="text-slate-400">Target Termination Date:</span>
+                  <span className="font-semibold text-amber-400">{project.terminationDate || '-'}</span>
+                </div>
+                <div className="flex justify-between py-1 border-b border-slate-800">
+                  <span className="text-slate-400">Network Activity:</span>
+                  <span className="font-semibold text-slate-200">{project.networkActivityStatus || '-'}</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Section 2: Remarks Card */}
+          <div className="p-4 bg-slate-950/80 rounded-xl border border-slate-800">
+            <span className="text-xs font-bold text-slate-300 uppercase tracking-wider block mb-1.5">
+              Catatan Progres Lapangan (Update Remarks)
+            </span>
+            <p className="text-xs text-slate-300 leading-relaxed bg-slate-900 p-3 rounded-lg border border-slate-800/80 font-mono">
+              {project.updateRemarks || 'Tidak ada catatan update untuk project ini.'}
+            </p>
+          </div>
+
+          {/* Section 3: Material & Inventory Ledger */}
+          <div className="bg-slate-950/70 p-4 rounded-xl border border-slate-800 space-y-3">
+            <div className="flex items-center justify-between">
+              <h4 className="text-xs font-bold text-purple-400 uppercase tracking-wider flex items-center gap-1.5">
+                <Package className="w-4 h-4" />
+                Spesifikasi Material & Kabel Terpasang
+              </h4>
+              <button
+                onClick={() => {
+                  onClose();
+                  onOpenMaterialModal(project);
+                }}
+                className="text-xs text-purple-300 hover:text-purple-200 underline font-semibold"
+              >
+                Ubah Alokasi Material
+              </button>
+            </div>
+
+            {project.material ? (
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-2 text-xs">
+                <div className="p-2.5 bg-slate-900 rounded-lg border border-slate-800">
+                  <span className="text-[10px] text-slate-400 block">Nomor MR</span>
+                  <span className="font-bold text-white">{project.material.nomorMR || '-'}</span>
+                </div>
+                <div className="p-2.5 bg-slate-900 rounded-lg border border-slate-800">
+                  <span className="text-[10px] text-slate-400 block">Alokasi Gudang</span>
+                  <span className="font-bold text-purple-400">{project.material.materialAllocation || '-'}</span>
+                </div>
+                <div className="p-2.5 bg-slate-900 rounded-lg border border-slate-800">
+                  <span className="text-[10px] text-slate-400 block">Panjang Relokasi</span>
+                  <span className="font-bold text-emerald-400">{project.material.panjangRelokasi || 0} m</span>
+                </div>
+                <div className="p-2.5 bg-slate-900 rounded-lg border border-slate-800">
+                  <span className="text-[10px] text-slate-400 block">Approval Status</span>
+                  <span className="font-bold text-blue-400">{project.material.statusApproval || 'Approved'}</span>
+                </div>
+              </div>
+            ) : (
+              <div className="p-4 bg-slate-900 text-center rounded-lg border border-slate-800 text-xs text-slate-400">
+                Data material belum diisi untuk project ini.
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Modal Bottom Actions */}
+        <div className="flex items-center justify-between px-6 py-4 bg-slate-950 border-t border-slate-800">
+          <button
+            onClick={() => {
+              if (confirm(`Yakin ingin menghapus project ${project.projectDefinition}?`)) {
+                onDelete(project.id);
+                onClose();
+              }
+            }}
+            className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/30 text-xs font-semibold transition"
+          >
+            <Trash2 className="w-4 h-4" />
+            <span>Hapus Project Ini</span>
+          </button>
+
+          <button
+            onClick={onClose}
+            className="px-5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold transition"
+          >
+            Tutup
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};
