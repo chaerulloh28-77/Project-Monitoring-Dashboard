@@ -17,9 +17,18 @@ import {
   CheckCircle2,
   Clock,
   AlertTriangle,
-  FileSpreadsheet
+  FileSpreadsheet,
+  Flame,
+  AlertCircle
 } from 'lucide-react';
 import { ProjectItem, FilterState } from '../types';
+import {
+  getPanjangRelokasi,
+  getKebutuhanKabelFO,
+  getKebutuhanKabelCoax,
+  formatCableLength
+} from '../utils/materialUtils';
+import { calculateProjectPriority } from '../utils/priorityUtils';
 
 interface ProjectTableProps {
   projects: ProjectItem[];
@@ -58,9 +67,23 @@ export const ProjectTable: FC<ProjectTableProps> = ({
 }) => {
   const [currentPage, setCurrentPage] = useState(1);
   const [itemsPerPage, setItemsPerPage] = useState(15);
-  const [sortField, setSortField] = useState<keyof ProjectItem>('projectDefinition');
+  const [sortField, setSortField] = useState<string>('projectDefinition');
   const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('asc');
   const [showAdvancedFilters, setShowAdvancedFilters] = useState(false);
+
+  // Calculate priority counts for quick filter buttons
+  const prioritySummary = useMemo(() => {
+    let p1 = 0;
+    let p2 = 0;
+    let p3 = 0;
+    projects.forEach((p) => {
+      const prio = calculateProjectPriority(p);
+      if (prio.level === 'P1') p1++;
+      else if (prio.level === 'P2') p2++;
+      else p3++;
+    });
+    return { p1, p2, p3, total: projects.length };
+  }, [projects]);
 
   // Extract unique vendors for filtering
   const vendorList = useMemo(() => {
@@ -85,6 +108,12 @@ export const ProjectTable: FC<ProjectTableProps> = ({
         if (!matchId && !matchDef && !matchDesc && !matchVendor && !matchRemarks) {
           return false;
         }
+      }
+
+      // Priority filter
+      if (filters.priority) {
+        const prio = calculateProjectPriority(p);
+        if (prio.level !== filters.priority) return false;
       }
 
       // Area filter
@@ -126,8 +155,17 @@ export const ProjectTable: FC<ProjectTableProps> = ({
   // Sort projects
   const sortedProjects = useMemo(() => {
     return [...filteredProjects].sort((a, b) => {
-      const valA = a[sortField] ?? '';
-      const valB = b[sortField] ?? '';
+      if (sortField === 'priority') {
+        const prioA = calculateProjectPriority(a).level;
+        const prioB = calculateProjectPriority(b).level;
+        const weight: Record<string, number> = { P1: 1, P2: 2, P3: 3 };
+        const valA = weight[prioA] || 99;
+        const valB = weight[prioB] || 99;
+        return sortOrder === 'asc' ? valA - valB : valB - valA;
+      }
+
+      const valA = (a as any)[sortField] ?? '';
+      const valB = (b as any)[sortField] ?? '';
 
       if (typeof valA === 'number' && typeof valB === 'number') {
         return sortOrder === 'asc' ? valA - valB : valB - valA;
@@ -146,7 +184,7 @@ export const ProjectTable: FC<ProjectTableProps> = ({
     return sortedProjects.slice(start, start + itemsPerPage);
   }, [sortedProjects, currentPage, itemsPerPage]);
 
-  const handleSort = (field: keyof ProjectItem) => {
+  const handleSort = (field: string) => {
     if (sortField === field) {
       setSortOrder(sortOrder === 'asc' ? 'desc' : 'asc');
     } else {
@@ -221,10 +259,77 @@ export const ProjectTable: FC<ProjectTableProps> = ({
         </div>
       </div>
 
+      {/* Priority Summary Quick Filter Chips */}
+      <div className="flex flex-wrap items-center gap-2 pt-1 pb-1 border-t border-b border-slate-800/80">
+        <span className="text-[11px] font-semibold text-slate-400 flex items-center gap-1.5 mr-1">
+          <Flame className="w-3.5 h-3.5 text-amber-400" />
+          <span>Filter Prioritas:</span>
+        </span>
+
+        <button
+          onClick={() => onFilterChange('priority', '')}
+          className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold transition ${
+            !filters.priority
+              ? 'bg-blue-600 text-white shadow-sm shadow-blue-900/50'
+              : 'bg-slate-800/80 text-slate-400 hover:bg-slate-800 hover:text-slate-200'
+          }`}
+        >
+          <span>Semua ({prioritySummary.total})</span>
+        </button>
+
+        <button
+          onClick={() => onFilterChange('priority', filters.priority === 'P1' ? '' : 'P1')}
+          title="P1: Status SAP = NY dan bulan target adalah bulan ini"
+          className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold transition border ${
+            filters.priority === 'P1'
+              ? 'bg-rose-600 text-white border-rose-500 shadow-md shadow-rose-950/60'
+              : 'bg-rose-950/30 text-rose-300 border-rose-800/50 hover:bg-rose-900/40 hover:border-rose-600'
+          }`}
+        >
+          <span className="w-2 h-2 rounded-full bg-rose-500 animate-pulse" />
+          <span>P1 (Merah)</span>
+          <span className="px-1.5 py-0.2 text-[10px] rounded-full bg-rose-900/80 text-rose-200 border border-rose-700/60">
+            {prioritySummary.p1}
+          </span>
+        </button>
+
+        <button
+          onClick={() => onFilterChange('priority', filters.priority === 'P2' ? '' : 'P2')}
+          title="P2: Civil = Progress dan CO Activity = On Going"
+          className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold transition border ${
+            filters.priority === 'P2'
+              ? 'bg-amber-600 text-slate-950 border-amber-400 shadow-md shadow-amber-950/60'
+              : 'bg-amber-950/30 text-amber-300 border-amber-800/50 hover:bg-amber-900/40 hover:border-amber-600'
+          }`}
+        >
+          <span className="w-2 h-2 rounded-full bg-amber-400" />
+          <span>P2 (Kuning)</span>
+          <span className="px-1.5 py-0.2 text-[10px] rounded-full bg-amber-900/80 text-amber-200 border border-amber-700/60">
+            {prioritySummary.p2}
+          </span>
+        </button>
+
+        <button
+          onClick={() => onFilterChange('priority', filters.priority === 'P3' ? '' : 'P3')}
+          title="P3: PO = N/A atau bulan target masih tahun depan / reguler"
+          className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold transition border ${
+            filters.priority === 'P3'
+              ? 'bg-emerald-600 text-white border-emerald-500 shadow-md shadow-emerald-950/60'
+              : 'bg-emerald-950/30 text-emerald-300 border-emerald-800/50 hover:bg-emerald-900/40 hover:border-emerald-600'
+          }`}
+        >
+          <span className="w-2 h-2 rounded-full bg-emerald-400" />
+          <span>P3 (Hijau)</span>
+          <span className="px-1.5 py-0.2 text-[10px] rounded-full bg-emerald-900/80 text-emerald-200 border border-emerald-700/60">
+            {prioritySummary.p3}
+          </span>
+        </button>
+      </div>
+
       {/* Search and Quick Filters Bar */}
       <div className="grid grid-cols-1 md:grid-cols-12 gap-3">
         {/* Search input */}
-        <div className="md:col-span-6 relative">
+        <div className="md:col-span-4 relative">
           <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
           <input
             id="input-table-search"
@@ -234,6 +339,21 @@ export const ProjectTable: FC<ProjectTableProps> = ({
             onChange={(e) => onFilterChange('search', e.target.value)}
             className="w-full pl-10 pr-4 py-2 bg-slate-950/70 border border-slate-700 rounded-xl text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition"
           />
+        </div>
+
+        {/* Priority Filter */}
+        <div className="md:col-span-2">
+          <select
+            id="select-filter-priority"
+            value={filters.priority || ''}
+            onChange={(e) => onFilterChange('priority', e.target.value)}
+            className="w-full px-3 py-2 bg-slate-950/70 border border-slate-700 rounded-xl text-xs text-slate-200 focus:outline-none focus:border-blue-500 font-semibold"
+          >
+            <option value="">Semua Prioritas</option>
+            <option value="P1">🔴 P1 - Tinggi (Merah)</option>
+            <option value="P2">🟡 P2 - Sedang (Kuning)</option>
+            <option value="P3">🟢 P3 - Normal (Hijau)</option>
+          </select>
         </div>
 
         {/* Quick Area Filter */}
@@ -357,6 +477,12 @@ export const ProjectTable: FC<ProjectTableProps> = ({
                   className="rounded bg-slate-900 border-slate-700 text-blue-600 focus:ring-0 cursor-pointer"
                 />
               </th>
+              <th className="p-3 text-center cursor-pointer hover:text-slate-200 min-w-[95px]" onClick={() => handleSort('priority')}>
+                <div className="flex items-center justify-center gap-1">
+                  <span>Priority</span>
+                  <ArrowUpDown className="w-3 h-3" />
+                </div>
+              </th>
               <th className="p-3 cursor-pointer hover:text-slate-200" onClick={() => handleSort('projectDefinition')}>
                 <div className="flex items-center gap-1">
                   <span>Project Def & Area</span>
@@ -373,6 +499,11 @@ export const ProjectTable: FC<ProjectTableProps> = ({
                 <div className="flex items-center gap-1">
                   <span>Vendor Partner</span>
                   <ArrowUpDown className="w-3 h-3" />
+                </div>
+              </th>
+              <th className="p-3 text-left cursor-pointer hover:text-slate-200">
+                <div className="flex items-center gap-1">
+                  <span>Panjang & Kabel</span>
                 </div>
               </th>
               <th className="p-3 text-center cursor-pointer hover:text-slate-200" onClick={() => handleSort('sap')}>
@@ -407,7 +538,7 @@ export const ProjectTable: FC<ProjectTableProps> = ({
           <tbody className="divide-y divide-slate-800/60 bg-slate-900/40">
             {currentRecords.length === 0 ? (
               <tr>
-                <td colSpan={10} className="p-8 text-center text-slate-500">
+                <td colSpan={12} className="p-8 text-center text-slate-500">
                   <div className="flex flex-col items-center justify-center gap-2">
                     <AlertTriangle className="w-8 h-8 text-amber-500/60" />
                     <span className="text-sm font-medium">Tidak ada project yang sesuai dengan filter.</span>
@@ -423,6 +554,7 @@ export const ProjectTable: FC<ProjectTableProps> = ({
             ) : (
               currentRecords.map((p) => {
                 const isSelected = selectedIds.includes(p.id);
+                const priorityInfo = calculateProjectPriority(p);
 
                 return (
                   <tr
@@ -439,6 +571,25 @@ export const ProjectTable: FC<ProjectTableProps> = ({
                         onChange={() => onToggleSelect(p.id)}
                         className="rounded bg-slate-900 border-slate-700 text-blue-600 focus:ring-0 cursor-pointer"
                       />
+                    </td>
+
+                    {/* Priority Indicator (P1=Red, P2=Yellow, P3=Green) */}
+                    <td className="p-3 text-center">
+                      <div className="inline-flex flex-col items-center">
+                        <span
+                          title={`Prioritas ${priorityInfo.level}: ${priorityInfo.reason}`}
+                          className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-extrabold transition-all duration-150 ${priorityInfo.badgeClass}`}
+                        >
+                          <span className={`w-2 h-2 rounded-full ${priorityInfo.dotClass} ${priorityInfo.level === 'P1' ? 'animate-pulse' : ''}`} />
+                          <span>{priorityInfo.level}</span>
+                        </span>
+                        <span
+                          className="text-[9px] text-slate-400 mt-0.5 truncate max-w-[85px] leading-tight"
+                          title={priorityInfo.reason}
+                        >
+                          {priorityInfo.reason}
+                        </span>
+                      </div>
                     </td>
 
                     {/* Project Def & Area */}
@@ -476,6 +627,37 @@ export const ProjectTable: FC<ProjectTableProps> = ({
                         <span>{p.coType}</span>
                         {p.material?.nomorMR && <span>(MR: {p.material.nomorMR})</span>}
                       </div>
+                    </td>
+
+                    {/* Panjang Relokasi & Kabel FO/Coax */}
+                    <td className="p-3 min-w-[140px]">
+                      {(() => {
+                        const panjang = getPanjangRelokasi(p);
+                        const fo = getKebutuhanKabelFO(p);
+                        const coax = getKebutuhanKabelCoax(p);
+                        return (
+                          <div className="space-y-0.5">
+                            <div className="flex items-center gap-1 font-mono font-bold text-slate-200">
+                              <span className="text-indigo-400">{formatCableLength(panjang)}</span>
+                            </div>
+                            <div className="flex items-center gap-1 text-[10px] font-mono">
+                              {fo > 0 && (
+                                <span className="px-1.5 py-0.2 rounded bg-blue-950/80 text-blue-300 border border-blue-800/60">
+                                  FO: {formatCableLength(fo)}
+                                </span>
+                              )}
+                              {coax > 0 && (
+                                <span className="px-1.5 py-0.2 rounded bg-purple-950/80 text-purple-300 border border-purple-800/60">
+                                  Coax: {formatCableLength(coax)}
+                                </span>
+                              )}
+                              {fo === 0 && coax === 0 && (
+                                <span className="text-slate-500 italic">Belum diinput</span>
+                              )}
+                            </div>
+                          </div>
+                        );
+                      })()}
                     </td>
 
                     {/* SAP Status */}

@@ -1,4 +1,10 @@
 import { ProjectItem, Header1Metrics, Header2Metrics, Header3Metrics, Header4Metrics } from '../types';
+import {
+  getPanjangRelokasi,
+  getKebutuhanKabelFO,
+  getKebutuhanKabelCoax,
+  getTotalClosures
+} from './materialUtils';
 
 export function calculateHeader1Metrics(projects: ProjectItem[]): Header1Metrics {
   const totalProjects = projects.length;
@@ -81,17 +87,8 @@ export function calculateHeader4Metrics(projects: ProjectItem[]): Header4Metrics
     else if (t.includes('fo') && t.includes('coax')) coTypeFoCoax++;
     else if (t === 'on plan') coTypeOnPlan++;
 
-    if (p.material) {
-      totalCableLength += Number(p.material.panjangRelokasi || 0);
-      const closures =
-        (p.material.bfocl0001Closure288 || 0) +
-        (p.material.bfocl0020Closure12 || 0) +
-        (p.material.bfocl0021Closure144 || 0) +
-        (p.material.bfocl0022Closure24 || 0) +
-        (p.material.bfocl0024Closure48 || 0) +
-        (p.material.bfocl0026Closure96 || 0);
-      totalClosures += closures;
-    }
+    totalCableLength += getPanjangRelokasi(p);
+    totalClosures += getTotalClosures(p.material);
   });
 
   return {
@@ -133,7 +130,7 @@ export function getAreaTrendData(projects: ProjectItem[]) {
     const ny = areaProjects.filter((p) => p.sap === 'NY').length;
     const closed = areaProjects.filter((p) => p.projectStatus === 'Closed').length;
     const total = areaProjects.length;
-    const cableLength = areaProjects.reduce((acc, p) => acc + (p.material?.panjangRelokasi || 0), 0);
+    const cableLength = areaProjects.reduce((acc, p) => acc + getPanjangRelokasi(p), 0);
 
     return {
       area,
@@ -164,10 +161,16 @@ export function calculateMaterialDetailedMetrics(projects: ProjectItem[]) {
   let closure12 = 0;
   let totalDrums = 0;
   let totalMeters = 0;
+  let totalFOCables = 0;
+  let totalCoaxCables = 0;
 
   projects.forEach((p) => {
+    totalMeters += getPanjangRelokasi(p);
+    totalFOCables += getKebutuhanKabelFO(p);
+    totalCoaxCables += getKebutuhanKabelCoax(p);
+
     if (p.material) {
-      fo96F += p.material.bcaf00001Fo96F || 0;
+      fo96F += p.material.bcaf00001Fo96F || p.material.bcaf00024Fo96Core || 0;
       fo144C += p.material.bcaf00013Fo144Core || 0;
       fo48C += p.material.bcaf00022Fo48Core || 0;
       fo24C += p.material.bcaf00017Fo24Core || 0;
@@ -184,15 +187,14 @@ export function calculateMaterialDetailedMetrics(projects: ProjectItem[]) {
       closure24 += p.material.bfocl0022Closure24 || 0;
       closure12 += p.material.bfocl0020Closure12 || 0;
 
-      totalMeters += p.material.panjangRelokasi || 0;
       if (p.material.materialAllocation) {
         totalDrums++;
       }
     }
   });
 
-  const totalFO = fo96F + fo144C + fo48C + fo24C + fo12C + fo288C;
-  const totalCoax = coax800 + coax500;
+  const totalFO = totalFOCables > 0 ? totalFOCables : (fo96F + fo144C + fo48C + fo24C + fo12C + fo288C);
+  const totalCoax = totalCoaxCables > 0 ? totalCoaxCables : (coax800 + coax500);
   const totalClosures = closure288 + closure144 + closure96 + closure48 + closure24 + closure12;
 
   return {
@@ -217,4 +219,3 @@ export function calculateMaterialDetailedMetrics(projects: ProjectItem[]) {
     totalMeters
   };
 }
-

@@ -1,8 +1,11 @@
 import { useState, useEffect, useMemo } from 'react';
-import { Navbar } from './components/Navbar';
+import { Navbar, MainViewType } from './components/Navbar';
+import { ExecutivePulseBanner } from './components/ExecutivePulseBanner';
 import { HeaderSummaryBar } from './components/HeaderSummaryBar';
 import { ChartSection } from './components/ChartSection';
 import { ProjectTable } from './components/ProjectTable';
+import { ProjectCalendarView } from './components/ProjectCalendarView';
+import { MaterialHubView } from './components/MaterialHubView';
 import { ProjectModal } from './components/ProjectModal';
 import { MaterialModal } from './components/MaterialModal';
 import { ProjectDetailModal } from './components/ProjectDetailModal';
@@ -19,11 +22,14 @@ import {
   calculateHeader3Metrics,
   calculateHeader4Metrics
 } from './utils/metricUtils';
-import { CheckCircle2, AlertCircle } from 'lucide-react';
+import { CheckCircle2, AlertCircle, LayoutDashboard, Calendar, Package } from 'lucide-react';
 
 const LOCAL_STORAGE_KEY = 'PROJECT_MONITORING_DASHBOARD_DATA_V2';
 
 export function App() {
+  // Main view navigation: 'dashboard' | 'calendar' | 'material'
+  const [mainView, setMainView] = useState<MainViewType>('dashboard');
+
   // Load persistent or seed projects
   const [projects, setProjects] = useState<ProjectItem[]>(() => {
     try {
@@ -63,7 +69,8 @@ export function App() {
     coType: '',
     vendor: '',
     civilWork: '',
-    cablePull: ''
+    cablePull: '',
+    priority: ''
   });
 
   // Selection
@@ -113,7 +120,8 @@ export function App() {
       coType: '',
       vendor: '',
       civilWork: '',
-      cablePull: ''
+      cablePull: '',
+      priority: ''
     });
     showToast('Filter telah direset ke seluruh data.', 'info');
   };
@@ -233,10 +241,12 @@ export function App() {
         </div>
       )}
 
-      {/* Navigation Topbar */}
+      {/* Navigation Topbar with integrated Menu switcher */}
       <Navbar
         h1={header1Metrics}
         h2={header2Metrics}
+        currentView={mainView}
+        onViewChange={setMainView}
         onAddNew={handleAddNewProject}
         onOpenExport={() => setIsExportModalOpen(true)}
         onResetToDefault={handleResetToDefault}
@@ -244,59 +254,100 @@ export function App() {
 
       {/* Main Container */}
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
-        {/* 4 Connected Interactive Headers */}
-        <section aria-label="KPI Headers">
-          <HeaderSummaryBar
-            h1={header1Metrics}
-            h2={header2Metrics}
-            h3={header3Metrics}
-            h4={header4Metrics}
-            filters={filters}
-            onFilterChange={handleFilterChange}
-            onResetFilters={handleResetFilters}
-            activeHeaderTab={activeHeaderTab}
-            setActiveHeaderTab={setActiveHeaderTab}
-          />
-        </section>
+        {/* Executive Pulse Banner */}
+        <ExecutivePulseBanner
+          h1={header1Metrics}
+          h2={header2Metrics}
+          h3={header3Metrics}
+          h4={header4Metrics}
+          filters={filters}
+          onFilterChange={handleFilterChange}
+          onResetFilters={handleResetFilters}
+        />
 
-        {/* Visual Analytics Suite: Pie, Line, Curva (S-Curve), Bar */}
-        <section aria-label="Visual Analytics Charts">
-          <ChartSection
-            projects={projects}
-            h1={header1Metrics}
-            h2={header2Metrics}
-            h3={header3Metrics}
-            h4={header4Metrics}
-            activeHeaderTab={activeHeaderTab}
-          />
-        </section>
+        {/* VIEW 1: DASHBOARD & TABEL MASTER */}
+        {mainView === 'dashboard' && (
+          <div className="space-y-6">
+            {/* 4 Connected Interactive Headers */}
+            <section aria-label="KPI Headers">
+              <HeaderSummaryBar
+                h1={header1Metrics}
+                h2={header2Metrics}
+                h3={header3Metrics}
+                h4={header4Metrics}
+                filters={filters}
+                onFilterChange={handleFilterChange}
+                onResetFilters={handleResetFilters}
+                activeHeaderTab={activeHeaderTab}
+                setActiveHeaderTab={setActiveHeaderTab}
+              />
+            </section>
 
-        {/* CRUD Master Table */}
-        <section aria-label="Master Project Table">
-          <ProjectTable
+            {/* Visual Analytics Suite: Pie, Line, Curva (S-Curve), Bar */}
+            <section aria-label="Visual Analytics Charts">
+              <ChartSection
+                projects={projects}
+                h1={header1Metrics}
+                h2={header2Metrics}
+                h3={header3Metrics}
+                h4={header4Metrics}
+                activeHeaderTab={activeHeaderTab}
+              />
+            </section>
+
+            {/* CRUD Master Table */}
+            <section aria-label="Master Project Table">
+              <ProjectTable
+                projects={projects}
+                filters={filters}
+                onFilterChange={handleFilterChange}
+                onResetFilters={handleResetFilters}
+                onAddNew={handleAddNewProject}
+                onEdit={handleEditProject}
+                onDelete={handleDeleteProject}
+                onViewDetail={(p) => {
+                  setDetailProject(p);
+                  setIsDetailModalOpen(true);
+                }}
+                onOpenMaterialModal={(p) => {
+                  setMaterialProject(p);
+                  setIsMaterialModalOpen(true);
+                }}
+                onOpenExportModal={() => setIsExportModalOpen(true)}
+                onDuplicate={handleDuplicateProject}
+                selectedIds={selectedIds}
+                onToggleSelect={handleToggleSelect}
+                onSelectAll={handleSelectAll}
+                onBulkDelete={handleBulkDelete}
+              />
+            </section>
+          </div>
+        )}
+
+        {/* VIEW 2: KALENDER & JADWAL PROYEK */}
+        {mainView === 'calendar' && (
+          <ProjectCalendarView
             projects={projects}
-            filters={filters}
-            onFilterChange={handleFilterChange}
-            onResetFilters={handleResetFilters}
-            onAddNew={handleAddNewProject}
-            onEdit={handleEditProject}
-            onDelete={handleDeleteProject}
             onViewDetail={(p) => {
               setDetailProject(p);
               setIsDetailModalOpen(true);
             }}
+            onEditProject={handleEditProject}
+            onAddNewProject={handleAddNewProject}
+          />
+        )}
+
+        {/* VIEW 3: MATERIAL & LOGISTIK */}
+        {mainView === 'material' && (
+          <MaterialHubView
+            projects={projects}
             onOpenMaterialModal={(p) => {
               setMaterialProject(p);
               setIsMaterialModalOpen(true);
             }}
             onOpenExportModal={() => setIsExportModalOpen(true)}
-            onDuplicate={handleDuplicateProject}
-            selectedIds={selectedIds}
-            onToggleSelect={handleToggleSelect}
-            onSelectAll={handleSelectAll}
-            onBulkDelete={handleBulkDelete}
           />
-        </section>
+        )}
       </main>
 
       {/* Modals */}
@@ -340,13 +391,13 @@ export function App() {
             Project Monitoring System &copy; {new Date().getFullYear()} • Relokasi Jaringan Fiber Optic & Coax
           </span>
           <div className="flex items-center gap-4 text-slate-400">
-            <span>Overview & Area</span>
+            <span>Dashboard & Analytics</span>
             <span>•</span>
-            <span>SAP & Phase FO</span>
-            <span>•</span>
-            <span>CO Activity</span>
+            <span>Kalender & Jadwal</span>
             <span>•</span>
             <span>Material & Logistik</span>
+            <span>•</span>
+            <span>Excel 4 Sheets</span>
           </div>
         </div>
       </footer>

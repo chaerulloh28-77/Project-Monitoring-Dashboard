@@ -1,6 +1,14 @@
 import { FC, useState, useEffect, FormEvent } from 'react';
-import { X, Save, Layers, Package, CheckCircle2 } from 'lucide-react';
+import { X, Save, Layers, Package, CheckCircle2, Ruler } from 'lucide-react';
 import { ProjectItem, ProjectMaterial } from '../types';
+import {
+  getPanjangRelokasi,
+  getKebutuhanKabelFO,
+  getKebutuhanKabelCoax,
+  calculateFOCoresBreakdown,
+  calculateCoaxBreakdown,
+  getTotalClosures
+} from '../utils/materialUtils';
 
 interface MaterialModalProps {
   isOpen: boolean;
@@ -20,11 +28,14 @@ export const MaterialModal: FC<MaterialModalProps> = ({
     nomorMR: '',
     materialAllocation: 'WH CKT',
     panjangRelokasi: 0,
+    kebutuhanKabelFO: 0,
+    kebutuhanKabelCoax: 0,
     bcac0001Coax800: 0,
     bcac0002Coax500: 0,
     bcaf00001Fo96F: 0,
     bcaf00010Fo12Core: 0,
     bcaf00013Fo144Core: 0,
+    bcaf00014Fo2CoreFlat: 0,
     bcaf00017Fo24Core: 0,
     bcaf00020Fo288Core: 0,
     bcaf00022Fo48Core: 0,
@@ -38,30 +49,44 @@ export const MaterialModal: FC<MaterialModalProps> = ({
   });
 
   useEffect(() => {
-    if (project && project.material) {
-      setMaterial(project.material);
-    } else {
-      setMaterial({
-        statusApproval: 'Approved',
-        nomorMR: '',
-        materialAllocation: 'WH CKT',
-        panjangRelokasi: 0,
-        bcac0001Coax800: 0,
-        bcac0002Coax500: 0,
-        bcaf00001Fo96F: 0,
-        bcaf00010Fo12Core: 0,
-        bcaf00013Fo144Core: 0,
-        bcaf00017Fo24Core: 0,
-        bcaf00020Fo288Core: 0,
-        bcaf00022Fo48Core: 0,
-        bcaf00024Fo96Core: 0,
-        bfocl0001Closure288: 0,
-        bfocl0020Closure12: 0,
-        bfocl0021Closure144: 0,
-        bfocl0022Closure24: 0,
-        bfocl0024Closure48: 0,
-        bfocl0026Closure96: 0
-      });
+    if (project) {
+      const pPanjang = getPanjangRelokasi(project);
+      const pFO = getKebutuhanKabelFO(project);
+      const pCoax = getKebutuhanKabelCoax(project);
+
+      if (project.material) {
+        setMaterial({
+          ...project.material,
+          panjangRelokasi: pPanjang,
+          kebutuhanKabelFO: pFO,
+          kebutuhanKabelCoax: pCoax
+        });
+      } else {
+        setMaterial({
+          statusApproval: 'Approved',
+          nomorMR: '',
+          materialAllocation: 'WH CKT',
+          panjangRelokasi: pPanjang,
+          kebutuhanKabelFO: pFO,
+          kebutuhanKabelCoax: pCoax,
+          bcac0001Coax800: 0,
+          bcac0002Coax500: 0,
+          bcaf00001Fo96F: 0,
+          bcaf00010Fo12Core: 0,
+          bcaf00013Fo144Core: 0,
+          bcaf00014Fo2CoreFlat: 0,
+          bcaf00017Fo24Core: 0,
+          bcaf00020Fo288Core: 0,
+          bcaf00022Fo48Core: 0,
+          bcaf00024Fo96Core: 0,
+          bfocl0001Closure288: 0,
+          bfocl0020Closure12: 0,
+          bfocl0021Closure144: 0,
+          bfocl0022Closure24: 0,
+          bfocl0024Closure48: 0,
+          bfocl0026Closure96: 0
+        });
+      }
     }
   }, [project, isOpen]);
 
@@ -73,32 +98,29 @@ export const MaterialModal: FC<MaterialModalProps> = ({
     onClose();
   };
 
-  const calculateTotalFO = () => {
-    return (
-      (material.bcaf00001Fo96F || 0) +
-      (material.bcaf00010Fo12Core || 0) +
-      (material.bcaf00013Fo144Core || 0) +
-      (material.bcaf00017Fo24Core || 0) +
-      (material.bcaf00020Fo288Core || 0) +
-      (material.bcaf00022Fo48Core || 0) +
-      (material.bcaf00024Fo96Core || 0)
-    );
+  const handleCoreChange = (key: keyof ProjectMaterial, val: number) => {
+    const safeVal = Math.max(0, val);
+    const updated = { ...material, [key]: safeVal };
+    
+    // Auto-update FO total if core breakdown items changed
+    const newFO = calculateFOCoresBreakdown(updated);
+    if (newFO > 0) {
+      updated.kebutuhanKabelFO = newFO;
+    }
+
+    // Auto-update Coax total if coax items changed
+    const newCoax = calculateCoaxBreakdown(updated);
+    if (newCoax > 0) {
+      updated.kebutuhanKabelCoax = newCoax;
+    }
+
+    setMaterial(updated);
   };
 
-  const calculateTotalCoax = () => {
-    return (material.bcac0001Coax800 || 0) + (material.bcac0002Coax500 || 0);
-  };
-
-  const calculateTotalClosures = () => {
-    return (
-      (material.bfocl0001Closure288 || 0) +
-      (material.bfocl0020Closure12 || 0) +
-      (material.bfocl0021Closure144 || 0) +
-      (material.bfocl0022Closure24 || 0) +
-      (material.bfocl0024Closure48 || 0) +
-      (material.bfocl0026Closure96 || 0)
-    );
-  };
+  const totalFO = material.kebutuhanKabelFO || calculateFOCoresBreakdown(material) || 0;
+  const totalCoax = material.kebutuhanKabelCoax || calculateCoaxBreakdown(material) || 0;
+  const totalClosures = getTotalClosures(material);
+  const totalCables = totalFO + totalCoax;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm overflow-y-auto">
@@ -108,7 +130,7 @@ export const MaterialModal: FC<MaterialModalProps> = ({
           <div>
             <span className="text-xs font-bold text-purple-400 uppercase tracking-wider flex items-center gap-1.5">
               <Package className="w-4 h-4" />
-              Alokasi Material & Kabel
+              Alokasi Material, Panjang Relokasi & Kabel
             </span>
             <h3 className="text-lg font-bold text-slate-100">
               {project.projectDefinition} - {project.projectDescription}
@@ -124,19 +146,88 @@ export const MaterialModal: FC<MaterialModalProps> = ({
 
         {/* Modal Form */}
         <form onSubmit={handleSave} className="p-6 space-y-5 max-h-[75vh] overflow-y-auto">
-          {/* Summary Badges */}
-          <div className="grid grid-cols-3 gap-3">
-            <div className="p-3 bg-purple-950/30 border border-purple-800/40 rounded-xl">
-              <span className="text-[10px] text-purple-400 font-semibold block uppercase">Total Kabel FO</span>
-              <span className="text-lg font-bold text-white">{calculateTotalFO()} m</span>
+          {/* Summary KPI Badges */}
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div className="p-3 bg-indigo-950/40 border border-indigo-800/40 rounded-xl">
+              <span className="text-[10px] text-indigo-400 font-semibold block uppercase">Panjang Relokasi</span>
+              <span className="text-base font-bold text-white font-mono">
+                {(material.panjangRelokasi || 0).toLocaleString()} m
+              </span>
             </div>
-            <div className="p-3 bg-pink-950/30 border border-pink-800/40 rounded-xl">
-              <span className="text-[10px] text-pink-400 font-semibold block uppercase">Total Kabel Coax</span>
-              <span className="text-lg font-bold text-white">{calculateTotalCoax()} m</span>
+            <div className="p-3 bg-blue-950/40 border border-blue-800/40 rounded-xl">
+              <span className="text-[10px] text-blue-400 font-semibold block uppercase">Kebutuhan Kabel FO</span>
+              <span className="text-base font-bold text-white font-mono">
+                {totalFO.toLocaleString()} m
+              </span>
             </div>
-            <div className="p-3 bg-blue-950/30 border border-blue-800/40 rounded-xl">
-              <span className="text-[10px] text-blue-400 font-semibold block uppercase">Total Closures</span>
-              <span className="text-lg font-bold text-white">{calculateTotalClosures()} pcs</span>
+            <div className="p-3 bg-purple-950/40 border border-purple-800/40 rounded-xl">
+              <span className="text-[10px] text-purple-400 font-semibold block uppercase">Kebutuhan Kabel Coax</span>
+              <span className="text-base font-bold text-white font-mono">
+                {totalCoax.toLocaleString()} m
+              </span>
+            </div>
+            <div className="p-3 bg-emerald-950/40 border border-emerald-800/40 rounded-xl">
+              <span className="text-[10px] text-emerald-400 font-semibold block uppercase">Total Kabel (FO+Coax)</span>
+              <span className="text-base font-bold text-emerald-300 font-mono">
+                {totalCables.toLocaleString()} m
+              </span>
+            </div>
+          </div>
+
+          {/* Section: Manual Input Primary Fields */}
+          <div className="p-4 bg-slate-950 rounded-xl border border-indigo-500/30 space-y-3">
+            <h4 className="text-xs font-bold text-indigo-300 uppercase tracking-wider flex items-center gap-1.5">
+              <Ruler className="w-4 h-4 text-indigo-400" />
+              Input Manual Panjang Relokasi & Kabel
+            </h4>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div>
+                <label className="text-[11px] font-semibold text-slate-300 block mb-1">
+                  Panjang Relokasi (Meter) *
+                </label>
+                <div className="relative">
+                  <input
+                    type="number"
+                    min="0"
+                    value={material.panjangRelokasi || 0}
+                    onChange={(e) => setMaterial({ ...material, panjangRelokasi: Number(e.target.value) })}
+                    className="w-full pl-3 pr-8 py-2 bg-slate-900 border border-slate-700 rounded-xl text-xs font-bold text-white focus:outline-none focus:border-indigo-500 font-mono"
+                  />
+                  <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-slate-400">m</span>
+                </div>
+              </div>
+
+              <div>
+                <label className="text-[11px] font-semibold text-slate-300 block mb-1">
+                  Kebutuhan Kabel FO (Meter) *
+                </label>
+                <div className="relative">
+                  <input
+                    type="number"
+                    min="0"
+                    value={material.kebutuhanKabelFO || 0}
+                    onChange={(e) => setMaterial({ ...material, kebutuhanKabelFO: Number(e.target.value) })}
+                    className="w-full pl-3 pr-8 py-2 bg-slate-900 border border-slate-700 rounded-xl text-xs font-bold text-white focus:outline-none focus:border-blue-500 font-mono"
+                  />
+                  <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-slate-400">m</span>
+                </div>
+              </div>
+
+              <div>
+                <label className="text-[11px] font-semibold text-slate-300 block mb-1">
+                  Kebutuhan Kabel Coaxial (Meter)
+                </label>
+                <div className="relative">
+                  <input
+                    type="number"
+                    min="0"
+                    value={material.kebutuhanKabelCoax || 0}
+                    onChange={(e) => setMaterial({ ...material, kebutuhanKabelCoax: Number(e.target.value) })}
+                    className="w-full pl-3 pr-8 py-2 bg-slate-900 border border-slate-700 rounded-xl text-xs font-bold text-white focus:outline-none focus:border-purple-500 font-mono"
+                  />
+                  <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-slate-400">m</span>
+                </div>
+              </div>
             </div>
           </div>
 
@@ -168,21 +259,23 @@ export const MaterialModal: FC<MaterialModalProps> = ({
             </div>
 
             <div>
-              <label className="text-[11px] font-semibold text-slate-300 block mb-1">Panjang Relokasi (m)</label>
-              <input
-                type="number"
-                min="0"
-                value={material.panjangRelokasi || 0}
-                onChange={(e) => setMaterial({ ...material, panjangRelokasi: Number(e.target.value) })}
-                className="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-xs text-slate-200 focus:outline-none focus:border-purple-500 font-bold"
-              />
+              <label className="text-[11px] font-semibold text-slate-300 block mb-1">Status Approval</label>
+              <select
+                value={material.statusApproval || 'Approved'}
+                onChange={(e) => setMaterial({ ...material, statusApproval: e.target.value })}
+                className="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-xs text-slate-200 focus:outline-none focus:border-purple-500"
+              >
+                <option value="Approved">Approved</option>
+                <option value="Waiting Approval">Waiting Approval</option>
+                <option value="Rejected">Rejected</option>
+              </select>
             </div>
           </div>
 
-          {/* Fiber Optic Cables */}
+          {/* Fiber Optic Cables Detail */}
           <div className="pt-2 border-t border-slate-800">
-            <h4 className="text-xs font-bold text-purple-400 uppercase tracking-wider mb-2">
-              Kabel Fiber Optic (Panjang Meter)
+            <h4 className="text-xs font-bold text-blue-400 uppercase tracking-wider mb-2">
+              Rincian Kabel Fiber Optic Berdasarkan Core (Meter)
             </h4>
             <div className="grid grid-cols-2 md:grid-cols-4 gap-2.5">
               <div>
@@ -191,8 +284,8 @@ export const MaterialModal: FC<MaterialModalProps> = ({
                   type="number"
                   min="0"
                   value={material.bcaf00010Fo12Core || 0}
-                  onChange={(e) => setMaterial({ ...material, bcaf00010Fo12Core: Number(e.target.value) })}
-                  className="w-full px-2.5 py-1.5 bg-slate-950 border border-slate-700 rounded-lg text-xs text-slate-200 focus:outline-none focus:border-purple-500"
+                  onChange={(e) => handleCoreChange('bcaf00010Fo12Core', Number(e.target.value))}
+                  className="w-full px-2.5 py-1.5 bg-slate-950 border border-slate-700 rounded-lg text-xs text-slate-200 focus:outline-none focus:border-blue-500"
                 />
               </div>
 
@@ -202,8 +295,8 @@ export const MaterialModal: FC<MaterialModalProps> = ({
                   type="number"
                   min="0"
                   value={material.bcaf00017Fo24Core || 0}
-                  onChange={(e) => setMaterial({ ...material, bcaf00017Fo24Core: Number(e.target.value) })}
-                  className="w-full px-2.5 py-1.5 bg-slate-950 border border-slate-700 rounded-lg text-xs text-slate-200 focus:outline-none focus:border-purple-500"
+                  onChange={(e) => handleCoreChange('bcaf00017Fo24Core', Number(e.target.value))}
+                  className="w-full px-2.5 py-1.5 bg-slate-950 border border-slate-700 rounded-lg text-xs text-slate-200 focus:outline-none focus:border-blue-500"
                 />
               </div>
 
@@ -213,8 +306,8 @@ export const MaterialModal: FC<MaterialModalProps> = ({
                   type="number"
                   min="0"
                   value={material.bcaf00022Fo48Core || 0}
-                  onChange={(e) => setMaterial({ ...material, bcaf00022Fo48Core: Number(e.target.value) })}
-                  className="w-full px-2.5 py-1.5 bg-slate-950 border border-slate-700 rounded-lg text-xs text-slate-200 focus:outline-none focus:border-purple-500"
+                  onChange={(e) => handleCoreChange('bcaf00022Fo48Core', Number(e.target.value))}
+                  className="w-full px-2.5 py-1.5 bg-slate-950 border border-slate-700 rounded-lg text-xs text-slate-200 focus:outline-none focus:border-blue-500"
                 />
               </div>
 
@@ -223,9 +316,9 @@ export const MaterialModal: FC<MaterialModalProps> = ({
                 <input
                   type="number"
                   min="0"
-                  value={material.bcaf00024Fo96Core || 0}
-                  onChange={(e) => setMaterial({ ...material, bcaf00024Fo96Core: Number(e.target.value) })}
-                  className="w-full px-2.5 py-1.5 bg-slate-950 border border-slate-700 rounded-lg text-xs text-slate-200 focus:outline-none focus:border-purple-500"
+                  value={material.bcaf00024Fo96Core || material.bcaf00001Fo96F || 0}
+                  onChange={(e) => handleCoreChange('bcaf00024Fo96Core', Number(e.target.value))}
+                  className="w-full px-2.5 py-1.5 bg-slate-950 border border-slate-700 rounded-lg text-xs text-slate-200 focus:outline-none focus:border-blue-500"
                 />
               </div>
 
@@ -235,8 +328,8 @@ export const MaterialModal: FC<MaterialModalProps> = ({
                   type="number"
                   min="0"
                   value={material.bcaf00013Fo144Core || 0}
-                  onChange={(e) => setMaterial({ ...material, bcaf00013Fo144Core: Number(e.target.value) })}
-                  className="w-full px-2.5 py-1.5 bg-slate-950 border border-slate-700 rounded-lg text-xs text-slate-200 focus:outline-none focus:border-purple-500"
+                  onChange={(e) => handleCoreChange('bcaf00013Fo144Core', Number(e.target.value))}
+                  className="w-full px-2.5 py-1.5 bg-slate-950 border border-slate-700 rounded-lg text-xs text-slate-200 focus:outline-none focus:border-blue-500"
                 />
               </div>
 
@@ -246,8 +339,8 @@ export const MaterialModal: FC<MaterialModalProps> = ({
                   type="number"
                   min="0"
                   value={material.bcaf00020Fo288Core || 0}
-                  onChange={(e) => setMaterial({ ...material, bcaf00020Fo288Core: Number(e.target.value) })}
-                  className="w-full px-2.5 py-1.5 bg-slate-950 border border-slate-700 rounded-lg text-xs text-slate-200 focus:outline-none focus:border-purple-500"
+                  onChange={(e) => handleCoreChange('bcaf00020Fo288Core', Number(e.target.value))}
+                  className="w-full px-2.5 py-1.5 bg-slate-950 border border-slate-700 rounded-lg text-xs text-slate-200 focus:outline-none focus:border-blue-500"
                 />
               </div>
 
@@ -257,7 +350,7 @@ export const MaterialModal: FC<MaterialModalProps> = ({
                   type="number"
                   min="0"
                   value={material.bcac0001Coax800 || 0}
-                  onChange={(e) => setMaterial({ ...material, bcac0001Coax800: Number(e.target.value) })}
+                  onChange={(e) => handleCoreChange('bcac0001Coax800', Number(e.target.value))}
                   className="w-full px-2.5 py-1.5 bg-slate-950 border border-slate-700 rounded-lg text-xs text-slate-200 focus:outline-none focus:border-purple-500"
                 />
               </div>
@@ -268,7 +361,7 @@ export const MaterialModal: FC<MaterialModalProps> = ({
                   type="number"
                   min="0"
                   value={material.bcac0002Coax500 || 0}
-                  onChange={(e) => setMaterial({ ...material, bcac0002Coax500: Number(e.target.value) })}
+                  onChange={(e) => handleCoreChange('bcac0002Coax500', Number(e.target.value))}
                   className="w-full px-2.5 py-1.5 bg-slate-950 border border-slate-700 rounded-lg text-xs text-slate-200 focus:outline-none focus:border-purple-500"
                 />
               </div>
@@ -277,7 +370,7 @@ export const MaterialModal: FC<MaterialModalProps> = ({
 
           {/* Closures */}
           <div className="pt-2 border-t border-slate-800">
-            <h4 className="text-xs font-bold text-blue-400 uppercase tracking-wider mb-2">
+            <h4 className="text-xs font-bold text-emerald-400 uppercase tracking-wider mb-2">
               Optical Closures (Unit Pcs)
             </h4>
             <div className="grid grid-cols-2 md:grid-cols-3 gap-2.5">
@@ -287,8 +380,8 @@ export const MaterialModal: FC<MaterialModalProps> = ({
                   type="number"
                   min="0"
                   value={material.bfocl0020Closure12 || 0}
-                  onChange={(e) => setMaterial({ ...material, bfocl0020Closure12: Number(e.target.value) })}
-                  className="w-full px-2.5 py-1.5 bg-slate-950 border border-slate-700 rounded-lg text-xs text-slate-200 focus:outline-none focus:border-blue-500"
+                  onChange={(e) => handleCoreChange('bfocl0020Closure12', Number(e.target.value))}
+                  className="w-full px-2.5 py-1.5 bg-slate-950 border border-slate-700 rounded-lg text-xs text-slate-200 focus:outline-none focus:border-emerald-500"
                 />
               </div>
 
@@ -298,8 +391,8 @@ export const MaterialModal: FC<MaterialModalProps> = ({
                   type="number"
                   min="0"
                   value={material.bfocl0022Closure24 || 0}
-                  onChange={(e) => setMaterial({ ...material, bfocl0022Closure24: Number(e.target.value) })}
-                  className="w-full px-2.5 py-1.5 bg-slate-950 border border-slate-700 rounded-lg text-xs text-slate-200 focus:outline-none focus:border-blue-500"
+                  onChange={(e) => handleCoreChange('bfocl0022Closure24', Number(e.target.value))}
+                  className="w-full px-2.5 py-1.5 bg-slate-950 border border-slate-700 rounded-lg text-xs text-slate-200 focus:outline-none focus:border-emerald-500"
                 />
               </div>
 
@@ -309,8 +402,8 @@ export const MaterialModal: FC<MaterialModalProps> = ({
                   type="number"
                   min="0"
                   value={material.bfocl0024Closure48 || 0}
-                  onChange={(e) => setMaterial({ ...material, bfocl0024Closure48: Number(e.target.value) })}
-                  className="w-full px-2.5 py-1.5 bg-slate-950 border border-slate-700 rounded-lg text-xs text-slate-200 focus:outline-none focus:border-blue-500"
+                  onChange={(e) => handleCoreChange('bfocl0024Closure48', Number(e.target.value))}
+                  className="w-full px-2.5 py-1.5 bg-slate-950 border border-slate-700 rounded-lg text-xs text-slate-200 focus:outline-none focus:border-emerald-500"
                 />
               </div>
 
@@ -320,8 +413,8 @@ export const MaterialModal: FC<MaterialModalProps> = ({
                   type="number"
                   min="0"
                   value={material.bfocl0026Closure96 || 0}
-                  onChange={(e) => setMaterial({ ...material, bfocl0026Closure96: Number(e.target.value) })}
-                  className="w-full px-2.5 py-1.5 bg-slate-950 border border-slate-700 rounded-lg text-xs text-slate-200 focus:outline-none focus:border-blue-500"
+                  onChange={(e) => handleCoreChange('bfocl0026Closure96', Number(e.target.value))}
+                  className="w-full px-2.5 py-1.5 bg-slate-950 border border-slate-700 rounded-lg text-xs text-slate-200 focus:outline-none focus:border-emerald-500"
                 />
               </div>
 
@@ -331,8 +424,8 @@ export const MaterialModal: FC<MaterialModalProps> = ({
                   type="number"
                   min="0"
                   value={material.bfocl0021Closure144 || 0}
-                  onChange={(e) => setMaterial({ ...material, bfocl0021Closure144: Number(e.target.value) })}
-                  className="w-full px-2.5 py-1.5 bg-slate-950 border border-slate-700 rounded-lg text-xs text-slate-200 focus:outline-none focus:border-blue-500"
+                  onChange={(e) => handleCoreChange('bfocl0021Closure144', Number(e.target.value))}
+                  className="w-full px-2.5 py-1.5 bg-slate-950 border border-slate-700 rounded-lg text-xs text-slate-200 focus:outline-none focus:border-emerald-500"
                 />
               </div>
 
@@ -342,8 +435,8 @@ export const MaterialModal: FC<MaterialModalProps> = ({
                   type="number"
                   min="0"
                   value={material.bfocl0001Closure288 || 0}
-                  onChange={(e) => setMaterial({ ...material, bfocl0001Closure288: Number(e.target.value) })}
-                  className="w-full px-2.5 py-1.5 bg-slate-950 border border-slate-700 rounded-lg text-xs text-slate-200 focus:outline-none focus:border-blue-500"
+                  onChange={(e) => handleCoreChange('bfocl0001Closure288', Number(e.target.value))}
+                  className="w-full px-2.5 py-1.5 bg-slate-950 border border-slate-700 rounded-lg text-xs text-slate-200 focus:outline-none focus:border-emerald-500"
                 />
               </div>
             </div>

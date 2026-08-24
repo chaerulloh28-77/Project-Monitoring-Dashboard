@@ -11,10 +11,18 @@ import {
   Filter,
   BarChart3,
   Box,
-  Truck
+  Truck,
+  Ruler
 } from 'lucide-react';
 import { ProjectItem } from '../types';
 import { calculateMaterialDetailedMetrics } from '../utils/metricUtils';
+import {
+  getPanjangRelokasi,
+  getKebutuhanKabelFO,
+  getKebutuhanKabelCoax,
+  getTotalKebutuhanKabel,
+  formatCableLength
+} from '../utils/materialUtils';
 
 interface MaterialHubViewProps {
   projects: ProjectItem[];
@@ -67,7 +75,7 @@ export const MaterialHubView: FC<MaterialHubViewProps> = ({
               Logistik & Alokasi Material Kabel
             </h2>
             <p className="text-xs text-slate-400">
-              Monitoring alokasi kabel Fiber Optic, Coaxial, Nomor MR, Drum Allocation, dan Joint Closure
+              Monitoring alokasi kabel Fiber Optic, Coaxial, Panjang Relokasi, Nomor MR, Drum Allocation, dan Joint Closure
             </p>
           </div>
         </div>
@@ -83,6 +91,27 @@ export const MaterialHubView: FC<MaterialHubViewProps> = ({
 
       {/* 4 Main Summary Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        {/* Total Panjang Relokasi */}
+        <div className="p-5 rounded-2xl bg-slate-900/80 border border-indigo-900/40 hover:border-indigo-600/40 transition">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-bold text-indigo-400 uppercase tracking-wider">
+              Total Panjang Relokasi
+            </span>
+            <span className="p-1.5 rounded-lg bg-indigo-500/10 text-indigo-400">
+              <Ruler className="w-4 h-4" />
+            </span>
+          </div>
+          <div className="mt-3">
+            <span className="text-2xl font-black text-white">
+              {metrics.totalMeters.toLocaleString()}
+              <span className="text-xs font-normal text-slate-400 ml-1">Meter</span>
+            </span>
+            <p className="text-[11px] text-indigo-300 mt-2 font-mono">
+              ~{(metrics.totalMeters / 1000).toFixed(2)} km bentang jalur
+            </p>
+          </div>
+        </div>
+
         {/* Total Kabel FO */}
         <div className="p-5 rounded-2xl bg-slate-900/80 border border-purple-900/40 hover:border-purple-600/40 transition">
           <div className="flex items-center justify-between">
@@ -150,27 +179,6 @@ export const MaterialHubView: FC<MaterialHubViewProps> = ({
             </div>
           </div>
         </div>
-
-        {/* Drum & Proyek Alokasi */}
-        <div className="p-5 rounded-2xl bg-slate-900/80 border border-amber-900/40 hover:border-amber-600/40 transition">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-amber-400 uppercase tracking-wider">
-              Alokasi Drum Terdaftar
-            </span>
-            <span className="p-1.5 rounded-lg bg-amber-500/10 text-amber-400">
-              <Truck className="w-4 h-4" />
-            </span>
-          </div>
-          <div className="mt-3">
-            <span className="text-2xl font-black text-white">
-              {metrics.totalDrums}
-              <span className="text-xs font-normal text-slate-400 ml-1">Drum / Paket</span>
-            </span>
-            <p className="text-[11px] text-slate-400 mt-2">
-              Panjang Relokasi: <b className="text-amber-300">{metrics.totalMeters.toLocaleString()} meter</b>
-            </p>
-          </div>
-        </div>
       </div>
 
       {/* Filter & Search Bar */}
@@ -220,26 +228,31 @@ export const MaterialHubView: FC<MaterialHubViewProps> = ({
                 <th className="py-3.5 px-3">Area & Vendor</th>
                 <th className="py-3.5 px-3">Tipe Jaringan</th>
                 <th className="py-3.5 px-3">Nomor MR</th>
-                <th className="py-3.5 px-3">Alokasi Material / Drum</th>
+                <th className="py-3.5 px-3">Alokasi Gudang</th>
                 <th className="py-3.5 px-3">Panjang Relokasi</th>
-                <th className="py-3.5 px-3">Breakdown Kabel Utama</th>
+                <th className="py-3.5 px-3">Kebutuhan Kabel FO</th>
+                <th className="py-3.5 px-3">Kebutuhan Coax</th>
                 <th className="py-3.5 px-4 text-right">Aksi</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-800/60 text-xs text-slate-300">
               {filteredProjects.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="py-8 text-center text-slate-500">
+                  <td colSpan={9} className="py-8 text-center text-slate-500">
                     Tidak ada data alokasi material yang sesuai filter.
                   </td>
                 </tr>
               ) : (
                 filteredProjects.map((p) => {
                   const mat = p.material;
+                  const panjang = getPanjangRelokasi(p);
+                  const fo = getKebutuhanKabelFO(p);
+                  const coax = getKebutuhanKabelCoax(p);
+
                   return (
                     <tr key={p.id} className="hover:bg-slate-800/40 transition">
                       <td className="py-3.5 px-4">
-                        <div className="font-bold text-white">{p.projectDefinition}</div>
+                        <div className="font-bold text-white font-mono text-xs">{p.projectDefinition}</div>
                         <div className="text-[11px] text-slate-400 line-clamp-1">
                           {p.projectDescription}
                         </div>
@@ -261,19 +274,14 @@ export const MaterialHubView: FC<MaterialHubViewProps> = ({
                           {mat?.materialAllocation || <span className="text-slate-600">Belum Dialokasi</span>}
                         </span>
                       </td>
-                      <td className="py-3.5 px-3 font-bold text-emerald-400">
-                        {mat?.panjangRelokasi ? `${mat.panjangRelokasi.toLocaleString()} m` : '0 m'}
+                      <td className="py-3.5 px-3 font-bold font-mono text-indigo-400">
+                        {panjang > 0 ? `${panjang.toLocaleString()} m` : '0 m'}
                       </td>
-                      <td className="py-3.5 px-3">
-                        <div className="space-y-0.5 text-[11px]">
-                          {mat?.bcaf00001Fo96F ? <div>96F: <b className="text-purple-300">{mat.bcaf00001Fo96F}m</b></div> : null}
-                          {mat?.bcaf00013Fo144Core ? <div>144C: <b className="text-purple-300">{mat.bcaf00013Fo144Core}m</b></div> : null}
-                          {mat?.bcaf00022Fo48Core ? <div>48C: <b className="text-purple-300">{mat.bcaf00022Fo48Core}m</b></div> : null}
-                          {mat?.bcac0001Coax800 ? <div>Coax 800: <b className="text-blue-300">{mat.bcac0001Coax800}m</b></div> : null}
-                          {!mat?.bcaf00001Fo96F && !mat?.bcaf00013Fo144Core && !mat?.bcaf00022Fo48Core && !mat?.bcac0001Coax800 && (
-                            <span className="text-slate-500 italic">Standar alokasi</span>
-                          )}
-                        </div>
+                      <td className="py-3.5 px-3 font-bold font-mono text-blue-400">
+                        {fo > 0 ? `${fo.toLocaleString()} m` : '-'}
+                      </td>
+                      <td className="py-3.5 px-3 font-bold font-mono text-purple-400">
+                        {coax > 0 ? `${coax.toLocaleString()} m` : '-'}
                       </td>
                       <td className="py-3.5 px-4 text-right">
                         <button

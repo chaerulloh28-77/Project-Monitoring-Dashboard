@@ -1,5 +1,12 @@
 import * as XLSX from 'xlsx';
 import { ProjectItem } from '../types';
+import {
+  getPanjangRelokasi,
+  getKebutuhanKabelFO,
+  getKebutuhanKabelCoax,
+  getTotalKebutuhanKabel
+} from './materialUtils';
+import { calculateProjectPriority } from './priorityUtils';
 
 export function exportProjectsToExcel(projects: ProjectItem[], filename = 'Project_Monitoring_Report.xlsx') {
   const wb = XLSX.utils.book_new();
@@ -7,28 +14,39 @@ export function exportProjectsToExcel(projects: ProjectItem[], filename = 'Proje
   // ==========================================
   // SHEET 1: Overview & Area Proyek
   // ==========================================
-  const sheet1Rows = projects.map((p, idx) => ({
-    'No': idx + 1,
-    'Project ID': p.id,
-    'Project Definition': p.projectDefinition,
-    'Project Description': p.projectDescription,
-    'Vendor Name': p.vendorName,
-    'Area': p.area,
-    'Tahun': p.years,
-    'Bulan': p.months || '-',
-    'Target Selesai': p.terminationDate || '-',
-    'Status Proyek': p.projectStatus,
-    'Status SAP': p.sap,
-    'Status CO Activity': p.coActivity,
-    'Tipe CO': p.coType,
-    'Update Remarks': p.updateRemarks || '-'
-  }));
+  const sheet1Rows = projects.map((p, idx) => {
+    const prio = calculateProjectPriority(p);
+    return {
+      'No': idx + 1,
+      'Project ID': p.id,
+      'Project Definition': p.projectDefinition,
+      'Priority': prio.level,
+      'Keterangan Priority': prio.reason,
+      'Project Description': p.projectDescription,
+      'Vendor Name': p.vendorName,
+      'Area': p.area,
+      'Tahun': p.years,
+      'Bulan': p.months || '-',
+      'Target Selesai': p.terminationDate || '-',
+      'Status Proyek': p.projectStatus,
+      'Status SAP': p.sap,
+      'Status CO Activity': p.coActivity,
+      'Tipe CO': p.coType,
+      'Panjang Relokasi (m)': getPanjangRelokasi(p),
+      'Kebutuhan Kabel FO (m)': getKebutuhanKabelFO(p),
+      'Kebutuhan Kabel Coax (m)': getKebutuhanKabelCoax(p),
+      'Total Kabel (m)': getTotalKebutuhanKabel(p),
+      'Update Remarks': p.updateRemarks || '-'
+    };
+  });
 
   const ws1 = XLSX.utils.json_to_sheet(sheet1Rows);
   ws1['!cols'] = [
     { wch: 5 },  // No
     { wch: 14 }, // Project ID
     { wch: 18 }, // Project Definition
+    { wch: 10 }, // Priority
+    { wch: 28 }, // Keterangan Priority
     { wch: 40 }, // Description
     { wch: 30 }, // Vendor
     { wch: 10 }, // Area
@@ -39,6 +57,10 @@ export function exportProjectsToExcel(projects: ProjectItem[], filename = 'Proje
     { wch: 12 }, // Status SAP
     { wch: 18 }, // Status CO Activity
     { wch: 14 }, // Tipe CO
+    { wch: 18 }, // Panjang Relokasi
+    { wch: 18 }, // FO
+    { wch: 18 }, // Coax
+    { wch: 16 }, // Total
     { wch: 40 }  // Remarks
   ];
   XLSX.utils.book_append_sheet(wb, ws1, 'Overview & Area');
@@ -109,6 +131,7 @@ export function exportProjectsToExcel(projects: ProjectItem[], filename = 'Proje
     'Target Selesai (Termination Date)': p.terminationDate || '-',
     'Bulan Pelaksanaan': p.months || '-',
     'Tahun': p.years,
+    'Panjang Relokasi (m)': getPanjangRelokasi(p),
     'Status Proyek': p.projectStatus,
     'Catatan Progres Lapangan': p.updateRemarks || '-'
   }));
@@ -127,6 +150,7 @@ export function exportProjectsToExcel(projects: ProjectItem[], filename = 'Proje
     { wch: 20 }, // Target Selesai
     { wch: 16 }, // Bulan
     { wch: 8 },  // Tahun
+    { wch: 18 }, // Panjang Relokasi
     { wch: 14 }, // Status
     { wch: 40 }  // Remarks
   ];
@@ -144,8 +168,11 @@ export function exportProjectsToExcel(projects: ProjectItem[], filename = 'Proje
     'Status Approval Material': p.material?.statusApproval || 'Approved',
     'Nomor MR': p.material?.nomorMR || '-',
     'Alokasi Material / Drum': p.material?.materialAllocation || '-',
-    'Panjang Relokasi (Meter)': p.material?.panjangRelokasi || 0,
-    'FO 96F (m)': p.material?.bcaf00001Fo96F || 0,
+    'Panjang Relokasi (Meter)': getPanjangRelokasi(p),
+    'Kebutuhan Kabel FO (Meter)': getKebutuhanKabelFO(p),
+    'Kebutuhan Kabel Coax (Meter)': getKebutuhanKabelCoax(p),
+    'Total Kabel (Meter)': getTotalKebutuhanKabel(p),
+    'FO 96F (m)': p.material?.bcaf00001Fo96F || p.material?.bcaf00024Fo96Core || 0,
     'FO 144 Core (m)': p.material?.bcaf00013Fo144Core || 0,
     'FO 48 Core (m)': p.material?.bcaf00022Fo48Core || 0,
     'FO 24 Core (m)': p.material?.bcaf00017Fo24Core || 0,
@@ -172,6 +199,9 @@ export function exportProjectsToExcel(projects: ProjectItem[], filename = 'Proje
     { wch: 14 }, // Nomor MR
     { wch: 22 }, // Alokasi Material
     { wch: 20 }, // Panjang Relokasi
+    { wch: 20 }, // Kebutuhan FO
+    { wch: 20 }, // Kebutuhan Coax
+    { wch: 18 }, // Total Kabel
     { wch: 12 }, // FO 96F
     { wch: 14 }, // FO 144C
     { wch: 14 }, // FO 48C
@@ -193,30 +223,39 @@ export function exportProjectsToExcel(projects: ProjectItem[], filename = 'Proje
 }
 
 export function exportProjectsToCSV(projects: ProjectItem[], filename = 'Project_Monitoring_Report.csv') {
-  const mainRows = projects.map((p, idx) => ({
-    No: idx + 1,
-    ProjectID: p.id,
-    Definition: p.projectDefinition,
-    Description: `"${(p.projectDescription || '').replace(/"/g, '""')}"`,
-    Vendor: `"${(p.vendorName || '').replace(/"/g, '""')}"`,
-    SAP: p.sap,
-    Area: p.area,
-    NetworkStatus: p.networkActivityStatus,
-    POStatus: p.poStatus,
-    LabourStatus: p.labourStatusSAP,
-    MaterialStatus: p.materialStatusSAP,
-    CivilWork: p.civilWork,
-    CablePull: p.cablePull,
-    Year: p.years,
-    Month: p.months || '',
-    TerminationDate: p.terminationDate || '',
-    COActivity: p.coActivity,
-    PlanPhaseFO: p.planPhaseFO,
-    PhaseCompletedFO: p.phaseCompletedFO,
-    COType: p.coType,
-    ProjectStatus: p.projectStatus,
-    Remarks: `"${(p.updateRemarks || '').replace(/"/g, '""')}"`
-  }));
+  const mainRows = projects.map((p, idx) => {
+    const prio = calculateProjectPriority(p);
+    return {
+      No: idx + 1,
+      ProjectID: p.id,
+      Definition: p.projectDefinition,
+      Priority: prio.level,
+      PriorityReason: `"${prio.reason.replace(/"/g, '""')}"`,
+      Description: `"${(p.projectDescription || '').replace(/"/g, '""')}"`,
+      Vendor: `"${(p.vendorName || '').replace(/"/g, '""')}"`,
+      SAP: p.sap,
+      Area: p.area,
+      NetworkStatus: p.networkActivityStatus,
+      POStatus: p.poStatus,
+      LabourStatus: p.labourStatusSAP,
+      MaterialStatus: p.materialStatusSAP,
+      CivilWork: p.civilWork,
+      CablePull: p.cablePull,
+      Year: p.years,
+      Month: p.months || '',
+      TerminationDate: p.terminationDate || '',
+      COActivity: p.coActivity,
+      PlanPhaseFO: p.planPhaseFO,
+      PhaseCompletedFO: p.phaseCompletedFO,
+      COType: p.coType,
+      PanjangRelokasi: getPanjangRelokasi(p),
+      KebutuhanKabelFO: getKebutuhanKabelFO(p),
+      KebutuhanKabelCoax: getKebutuhanKabelCoax(p),
+      TotalKabel: getTotalKebutuhanKabel(p),
+      ProjectStatus: p.projectStatus,
+      Remarks: `"${(p.updateRemarks || '').replace(/"/g, '""')}"`
+    };
+  });
 
   const headers = Object.keys(mainRows[0] || {}).join(',');
   const lines = mainRows.map(row => Object.values(row).join(','));
@@ -229,4 +268,3 @@ export function exportProjectsToCSV(projects: ProjectItem[], filename = 'Project
   link.click();
   document.body.removeChild(link);
 }
-

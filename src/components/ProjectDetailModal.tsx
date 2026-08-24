@@ -11,9 +11,21 @@ import {
   FileSpreadsheet,
   Clock,
   Edit,
-  Trash2
+  Trash2,
+  Ruler,
+  Zap,
+  Flame
 } from 'lucide-react';
 import { ProjectItem } from '../types';
+import {
+  getPanjangRelokasi,
+  getKebutuhanKabelFO,
+  getKebutuhanKabelCoax,
+  getTotalKebutuhanKabel,
+  getTotalClosures,
+  formatCableLength
+} from '../utils/materialUtils';
+import { calculateProjectPriority } from '../utils/priorityUtils';
 
 interface ProjectDetailModalProps {
   isOpen: boolean;
@@ -38,6 +50,13 @@ export const ProjectDetailModal: FC<ProjectDetailModalProps> = ({
     ? Math.min(100, Math.round(((project.phaseCompletedFO || 0) / project.planPhaseFO) * 100))
     : 0;
 
+  const priorityInfo = calculateProjectPriority(project);
+  const panjangRelokasi = getPanjangRelokasi(project);
+  const kabelFO = getKebutuhanKabelFO(project);
+  const kabelCoax = getKebutuhanKabelCoax(project);
+  const totalKabel = getTotalKebutuhanKabel(project);
+  const totalClosures = getTotalClosures(project.material);
+
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm overflow-y-auto">
       <div className="relative w-full max-w-4xl bg-slate-900 border border-slate-700 rounded-2xl shadow-2xl overflow-hidden my-8 animate-in fade-in zoom-in-95 duration-200">
@@ -48,9 +67,18 @@ export const ProjectDetailModal: FC<ProjectDetailModalProps> = ({
               {project.projectDefinition}
             </span>
             <div>
-              <h3 className="text-base font-bold text-slate-100">
-                {project.projectDescription}
-              </h3>
+              <div className="flex items-center gap-2">
+                <h3 className="text-base font-bold text-slate-100">
+                  {project.projectDescription}
+                </h3>
+                <span
+                  title={priorityInfo.reason}
+                  className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold ${priorityInfo.badgeClass}`}
+                >
+                  <span className={`w-2 h-2 rounded-full ${priorityInfo.dotClass} ${priorityInfo.level === 'P1' ? 'animate-pulse' : ''}`} />
+                  <span>Prioritas {priorityInfo.level}</span>
+                </span>
+              </div>
               <div className="flex items-center gap-2 text-xs text-slate-400 mt-0.5">
                 <span className="flex items-center gap-1 text-slate-300">
                   <MapPin className="w-3 h-3 text-indigo-400" />
@@ -60,6 +88,10 @@ export const ProjectDetailModal: FC<ProjectDetailModalProps> = ({
                 <span className="flex items-center gap-1">
                   <Calendar className="w-3 h-3 text-slate-400" />
                   Tahun {project.years} {project.months ? `(${project.months})` : ''}
+                </span>
+                <span>•</span>
+                <span className="text-slate-400">
+                  Kriteria: <strong className="text-slate-300">{priorityInfo.reason}</strong>
                 </span>
               </div>
             </div>
@@ -100,9 +132,13 @@ export const ProjectDetailModal: FC<ProjectDetailModalProps> = ({
             <div className="p-3 bg-slate-950/80 rounded-xl border border-emerald-900/40">
               <span className="text-[10px] text-emerald-400 font-semibold block uppercase">SAP & Status</span>
               <div className="flex items-center gap-1.5 mt-1">
-                <span className={`px-2 py-0.5 rounded text-xs font-bold ${
-                  project.sap === 'UP' ? 'bg-emerald-500/20 text-emerald-300' : 'bg-amber-500/20 text-amber-300'
-                }`}>
+                <span
+                  className={`px-2 py-0.5 rounded text-xs font-bold ${
+                    project.sap === 'UP'
+                      ? 'bg-emerald-500/20 text-emerald-300'
+                      : 'bg-amber-500/20 text-amber-300'
+                  }`}
+                >
                   SAP {project.sap}
                 </span>
                 <span className="text-xs text-slate-300 font-medium">({project.projectStatus})</span>
@@ -115,9 +151,15 @@ export const ProjectDetailModal: FC<ProjectDetailModalProps> = ({
             {/* CO Activity info */}
             <div className="p-3 bg-slate-950/80 rounded-xl border border-amber-900/40">
               <span className="text-[10px] text-amber-400 font-semibold block uppercase">CO Activity</span>
-              <span className={`text-xs font-bold block mt-1 ${
-                project.coActivity === 'Done' ? 'text-emerald-400' : project.coActivity === 'On Going' ? 'text-amber-400' : 'text-rose-400'
-              }`}>
+              <span
+                className={`text-xs font-bold block mt-1 ${
+                  project.coActivity === 'Done'
+                    ? 'text-emerald-400'
+                    : project.coActivity === 'On Going'
+                    ? 'text-amber-400'
+                    : 'text-rose-400'
+                }`}
+              >
                 {project.coActivity}
               </span>
               <span className="text-[11px] text-slate-400">Civil: {project.civilWork}</span>
@@ -125,11 +167,96 @@ export const ProjectDetailModal: FC<ProjectDetailModalProps> = ({
 
             {/* CO Type & Cable info */}
             <div className="p-3 bg-slate-950/80 rounded-xl border border-purple-900/40">
-              <span className="text-[10px] text-purple-400 font-semibold block uppercase">CO Type & Cable</span>
+              <span className="text-[10px] text-purple-400 font-semibold block uppercase">Tipe CO & Kabel</span>
               <span className="text-sm font-bold text-white block mt-1">{project.coType}</span>
               <span className="text-[11px] text-purple-300">
-                {project.material?.panjangRelokasi ? `${project.material.panjangRelokasi} m kabel` : 'Belum diisi'}
+                {panjangRelokasi > 0 ? `${formatCableLength(panjangRelokasi)} relokasi` : 'Panjang belum diisi'}
               </span>
+            </div>
+          </div>
+
+          {/* Section: PANJANG RELOKASI, KEBUTUHAN KABEL FO & COAX HIGHLIGHT */}
+          <div className="p-4 bg-slate-950 rounded-xl border border-indigo-500/30 space-y-3">
+            <div className="flex items-center justify-between">
+              <h4 className="text-xs font-bold text-indigo-300 uppercase tracking-wider flex items-center gap-1.5">
+                <Ruler className="w-4 h-4 text-indigo-400" />
+                Spesifikasi Panjang Relokasi & Kebutuhan Kabel
+              </h4>
+              <button
+                onClick={() => {
+                  onClose();
+                  onOpenMaterialModal(project);
+                }}
+                className="text-xs text-indigo-400 hover:text-indigo-300 underline font-semibold"
+              >
+                Kelola Detail Logistik
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
+              {/* Panjang Relokasi */}
+              <div className="p-3 bg-slate-900/90 rounded-xl border border-indigo-800/40">
+                <span className="text-[10px] text-indigo-400 font-semibold uppercase block">
+                  Panjang Relokasi
+                </span>
+                <div className="flex items-baseline gap-1 mt-1">
+                  <span className="text-lg font-black text-white font-mono">
+                    {panjangRelokasi.toLocaleString()}
+                  </span>
+                  <span className="text-xs text-slate-400">m</span>
+                </div>
+                <span className="text-[10px] text-slate-400 mt-0.5 block">
+                  {panjangRelokasi >= 1000 ? `(${(panjangRelokasi / 1000).toFixed(2)} km)` : 'Jalur lapangan'}
+                </span>
+              </div>
+
+              {/* Kebutuhan Kabel FO */}
+              <div className="p-3 bg-slate-900/90 rounded-xl border border-blue-800/40">
+                <span className="text-[10px] text-blue-400 font-semibold uppercase block">
+                  Kebutuhan Kabel FO
+                </span>
+                <div className="flex items-baseline gap-1 mt-1">
+                  <span className="text-lg font-black text-blue-300 font-mono">
+                    {kabelFO.toLocaleString()}
+                  </span>
+                  <span className="text-xs text-slate-400">m</span>
+                </div>
+                <span className="text-[10px] text-slate-400 mt-0.5 block">
+                  {kabelFO >= 1000 ? `(${(kabelFO / 1000).toFixed(2)} km)` : 'Fiber Optic'}
+                </span>
+              </div>
+
+              {/* Kebutuhan Kabel Coax */}
+              <div className="p-3 bg-slate-900/90 rounded-xl border border-purple-800/40">
+                <span className="text-[10px] text-purple-400 font-semibold uppercase block">
+                  Kebutuhan Kabel Coax
+                </span>
+                <div className="flex items-baseline gap-1 mt-1">
+                  <span className="text-lg font-black text-purple-300 font-mono">
+                    {kabelCoax.toLocaleString()}
+                  </span>
+                  <span className="text-xs text-slate-400">m</span>
+                </div>
+                <span className="text-[10px] text-slate-400 mt-0.5 block">
+                  {kabelCoax > 0 ? 'Coaxial Cable' : 'Tidak ada Coax'}
+                </span>
+              </div>
+
+              {/* Total Kabel */}
+              <div className="p-3 bg-slate-900/90 rounded-xl border border-emerald-800/40">
+                <span className="text-[10px] text-emerald-400 font-semibold uppercase block">
+                  Total Estimasi Kabel
+                </span>
+                <div className="flex items-baseline gap-1 mt-1">
+                  <span className="text-lg font-black text-emerald-300 font-mono">
+                    {totalKabel.toLocaleString()}
+                  </span>
+                  <span className="text-xs text-slate-400">m</span>
+                </div>
+                <span className="text-[10px] text-slate-400 mt-0.5 block">
+                  {totalClosures > 0 ? `${totalClosures} Closures` : 'FO + Coax'}
+                </span>
+              </div>
             </div>
           </div>
 
@@ -195,17 +322,8 @@ export const ProjectDetailModal: FC<ProjectDetailModalProps> = ({
             <div className="flex items-center justify-between">
               <h4 className="text-xs font-bold text-purple-400 uppercase tracking-wider flex items-center gap-1.5">
                 <Package className="w-4 h-4" />
-                Spesifikasi Material & Kabel Terpasang
+                Spesifikasi Logistik Material & Nomor MR
               </h4>
-              <button
-                onClick={() => {
-                  onClose();
-                  onOpenMaterialModal(project);
-                }}
-                className="text-xs text-purple-300 hover:text-purple-200 underline font-semibold"
-              >
-                Ubah Alokasi Material
-              </button>
             </div>
 
             {project.material ? (
@@ -216,15 +334,21 @@ export const ProjectDetailModal: FC<ProjectDetailModalProps> = ({
                 </div>
                 <div className="p-2.5 bg-slate-900 rounded-lg border border-slate-800">
                   <span className="text-[10px] text-slate-400 block">Alokasi Gudang</span>
-                  <span className="font-bold text-purple-400">{project.material.materialAllocation || '-'}</span>
+                  <span className="font-bold text-purple-400">
+                    {project.material.materialAllocation || '-'}
+                  </span>
                 </div>
                 <div className="p-2.5 bg-slate-900 rounded-lg border border-slate-800">
                   <span className="text-[10px] text-slate-400 block">Panjang Relokasi</span>
-                  <span className="font-bold text-emerald-400">{project.material.panjangRelokasi || 0} m</span>
+                  <span className="font-bold text-emerald-400">
+                    {panjangRelokasi.toLocaleString()} m
+                  </span>
                 </div>
                 <div className="p-2.5 bg-slate-900 rounded-lg border border-slate-800">
                   <span className="text-[10px] text-slate-400 block">Approval Status</span>
-                  <span className="font-bold text-blue-400">{project.material.statusApproval || 'Approved'}</span>
+                  <span className="font-bold text-blue-400">
+                    {project.material.statusApproval || 'Approved'}
+                  </span>
                 </div>
               </div>
             ) : (

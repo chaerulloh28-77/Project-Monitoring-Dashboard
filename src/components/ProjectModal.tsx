@@ -1,6 +1,37 @@
 import { FC, useState, useEffect, FormEvent } from 'react';
-import { X, Save, AlertCircle } from 'lucide-react';
-import { ProjectItem, SAPStatus, AreaType, NetworkStatus, POStatus, WorkStatus, COActivityStatus, COType, ProjectStatus } from '../types';
+import {
+  X,
+  Save,
+  AlertCircle,
+  Calendar,
+  Layers,
+  Zap,
+  CheckCircle2,
+  Package,
+  Activity,
+  ChevronDown,
+  ChevronUp,
+  Ruler
+} from 'lucide-react';
+import {
+  ProjectItem,
+  SAPStatus,
+  AreaType,
+  NetworkStatus,
+  POStatus,
+  WorkStatus,
+  COActivityStatus,
+  COType,
+  ProjectStatus,
+  ProjectMaterial
+} from '../types';
+import {
+  getPanjangRelokasi,
+  getKebutuhanKabelFO,
+  getKebutuhanKabelCoax,
+  calculateFOCoresBreakdown,
+  calculateCoaxBreakdown
+} from '../utils/materialUtils';
 
 interface ProjectModalProps {
   isOpen: boolean;
@@ -35,19 +66,76 @@ export const ProjectModal: FC<ProjectModalProps> = ({
     phaseCompletedFO: 1,
     coType: 'FO',
     projectStatus: 'Open',
-    updateRemarks: ''
+    updateRemarks: '',
+    panjangRelokasi: 0,
+    kebutuhanKabelFO: 0,
+    kebutuhanKabelCoax: 0
   });
 
+  // State for material breakdown details
+  const [materialData, setMaterialData] = useState<ProjectMaterial>({
+    statusApproval: 'Approved',
+    nomorMR: '',
+    materialAllocation: 'WH CKT',
+    panjangRelokasi: 0,
+    kebutuhanKabelFO: 0,
+    kebutuhanKabelCoax: 0,
+    bcac0001Coax800: 0,
+    bcac0002Coax500: 0,
+    bcaf00001Fo96F: 0,
+    bcaf00010Fo12Core: 0,
+    bcaf00013Fo144Core: 0,
+    bcaf00014Fo2CoreFlat: 0,
+    bcaf00017Fo24Core: 0,
+    bcaf00020Fo288Core: 0,
+    bcaf00022Fo48Core: 0,
+    bcaf00024Fo96Core: 0,
+    bfocl0001Closure288: 0,
+    bfocl0020Closure12: 0,
+    bfocl0021Closure144: 0,
+    bfocl0022Closure24: 0,
+    bfocl0024Closure48: 0,
+    bfocl0026Closure96: 0
+  });
+
+  // Toggle advanced core breakdown accordion
+  const [showCoreBreakdown, setShowCoreBreakdown] = useState(false);
   const [error, setError] = useState('');
 
   useEffect(() => {
     if (initialProject) {
-      setFormData(initialProject);
-    } else {
-      const generatedId = `GOV${Math.floor(1000000 + Math.random() * 900000)}`;
+      const pPanjang = getPanjangRelokasi(initialProject);
+      const pFO = getKebutuhanKabelFO(initialProject);
+      const pCoax = getKebutuhanKabelCoax(initialProject);
+
       setFormData({
-        id: generatedId,
-        projectDefinition: generatedId,
+        ...initialProject,
+        panjangRelokasi: pPanjang,
+        kebutuhanKabelFO: pFO,
+        kebutuhanKabelCoax: pCoax
+      });
+
+      if (initialProject.material) {
+        setMaterialData({
+          ...initialProject.material,
+          panjangRelokasi: pPanjang,
+          kebutuhanKabelFO: pFO,
+          kebutuhanKabelCoax: pCoax
+        });
+      } else {
+        setMaterialData({
+          statusApproval: 'Approved',
+          nomorMR: '',
+          materialAllocation: 'WH CKT',
+          panjangRelokasi: pPanjang,
+          kebutuhanKabelFO: pFO,
+          kebutuhanKabelCoax: pCoax
+        });
+      }
+    } else {
+      setFormData({
+        id: '',
+        projectDefinition: '',
         projectDescription: '',
         vendorName: '',
         sap: 'UP',
@@ -66,7 +154,19 @@ export const ProjectModal: FC<ProjectModalProps> = ({
         phaseCompletedFO: 0,
         coType: 'FO',
         projectStatus: 'Open',
-        updateRemarks: ''
+        updateRemarks: '',
+        panjangRelokasi: 0,
+        kebutuhanKabelFO: 0,
+        kebutuhanKabelCoax: 0
+      });
+
+      setMaterialData({
+        statusApproval: 'Approved',
+        nomorMR: '',
+        materialAllocation: 'WH CKT',
+        panjangRelokasi: 0,
+        kebutuhanKabelFO: 0,
+        kebutuhanKabelCoax: 0
       });
     }
     setError('');
@@ -74,17 +174,76 @@ export const ProjectModal: FC<ProjectModalProps> = ({
 
   if (!isOpen) return null;
 
-  const handleSubmit = (e: FormEvent) => {
-    e.preventDefault();
-    if (!formData.projectDefinition || !formData.projectDescription) {
-      setError('Project Definition dan Deskripsi wajib diisi!');
-      return;
+  // Handlers for manual cable & relocation inputs
+  const handlePanjangRelokasiChange = (val: number) => {
+    const safeVal = Math.max(0, val);
+    setFormData((prev) => ({ ...prev, panjangRelokasi: safeVal }));
+    setMaterialData((prev) => ({ ...prev, panjangRelokasi: safeVal }));
+  };
+
+  const handleKabelFOChange = (val: number) => {
+    const safeVal = Math.max(0, val);
+    setFormData((prev) => ({ ...prev, kebutuhanKabelFO: safeVal }));
+    setMaterialData((prev) => ({ ...prev, kebutuhanKabelFO: safeVal }));
+  };
+
+  const handleKabelCoaxChange = (val: number) => {
+    const safeVal = Math.max(0, val);
+    setFormData((prev) => ({ ...prev, kebutuhanKabelCoax: safeVal }));
+    setMaterialData((prev) => ({ ...prev, kebutuhanKabelCoax: safeVal }));
+  };
+
+  const handleCoreChange = (key: keyof ProjectMaterial, val: number) => {
+    const safeVal = Math.max(0, val);
+    const updated = { ...materialData, [key]: safeVal };
+    setMaterialData(updated);
+
+    // Auto-update total FO if user edits cores
+    const newFOTotal = calculateFOCoresBreakdown(updated);
+    if (newFOTotal > 0) {
+      setFormData((prev) => ({ ...prev, kebutuhanKabelFO: newFOTotal }));
+      updated.kebutuhanKabelFO = newFOTotal;
     }
 
+    // Auto-update total Coax if user edits coax items
+    const newCoaxTotal = calculateCoaxBreakdown(updated);
+    if (newCoaxTotal > 0) {
+      setFormData((prev) => ({ ...prev, kebutuhanKabelCoax: newCoaxTotal }));
+      updated.kebutuhanKabelCoax = newCoaxTotal;
+    }
+  };
+
+  const handleGenerateDefinition = () => {
+    const randomNum = Math.floor(100000 + Math.random() * 900000);
+    setFormData((prev) => ({
+      ...prev,
+      projectDefinition: `PRJ${randomNum}`
+    }));
+  };
+
+  const handleSubmit = (e: FormEvent) => {
+    e.preventDefault();
+    
+    // Project Definition is optional: auto-generate if empty or whitespace
+    const finalDef = formData.projectDefinition?.trim() || `PRJ${Math.floor(100000 + Math.random() * 900000)}`;
+    const finalId = formData.id || `proj_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
+    const finalDescription = formData.projectDescription?.trim() || `Proyek Relokasi (${formData.area || 'Jabo'})`;
+
+    const finalPanjang = Number(formData.panjangRelokasi) || 0;
+    const finalFO = Number(formData.kebutuhanKabelFO) || 0;
+    const finalCoax = Number(formData.kebutuhanKabelCoax) || 0;
+
+    const mergedMaterial: ProjectMaterial = {
+      ...materialData,
+      panjangRelokasi: finalPanjang,
+      kebutuhanKabelFO: finalFO,
+      kebutuhanKabelCoax: finalCoax
+    };
+
     const payload: ProjectItem = {
-      id: formData.id || formData.projectDefinition,
-      projectDefinition: formData.projectDefinition,
-      projectDescription: formData.projectDescription,
+      id: finalId,
+      projectDefinition: finalDef,
+      projectDescription: finalDescription,
       vendorName: formData.vendorName || 'Unknown Vendor',
       sap: (formData.sap as SAPStatus) || 'UP',
       area: (formData.area as AreaType) || 'Jabo 1',
@@ -103,13 +262,21 @@ export const ProjectModal: FC<ProjectModalProps> = ({
       coType: (formData.coType as COType) || 'FO',
       projectStatus: (formData.projectStatus as ProjectStatus) || 'Open',
       updateRemarks: formData.updateRemarks || '',
-      material: formData.material || initialProject?.material,
+      panjangRelokasi: finalPanjang,
+      kebutuhanKabelFO: finalFO,
+      kebutuhanKabelCoax: finalCoax,
+      material: mergedMaterial,
       updatedAt: new Date().toISOString()
     };
 
     onSave(payload);
     onClose();
   };
+
+  const currentPanjang = Number(formData.panjangRelokasi) || 0;
+  const currentFO = Number(formData.kebutuhanKabelFO) || 0;
+  const currentCoax = Number(formData.kebutuhanKabelCoax) || 0;
+  const currentTotalCable = currentFO + currentCoax;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm overflow-y-auto">
@@ -118,7 +285,7 @@ export const ProjectModal: FC<ProjectModalProps> = ({
         <div className="flex items-center justify-between px-6 py-4 bg-slate-950 border-b border-slate-800">
           <div>
             <span className="text-xs font-bold text-blue-400 uppercase tracking-wider">
-              {initialProject ? 'Edit Data Project' : 'Input Project Baru'}
+              {initialProject ? 'Edit Data Project & Material' : 'Input Project & Kebutuhan Kabel Baru'}
             </span>
             <h3 className="text-lg font-bold text-slate-100">
               {initialProject ? `Perbarui ${initialProject.projectDefinition}` : 'Tambah Project Monitoring Relokasi'}
@@ -133,7 +300,7 @@ export const ProjectModal: FC<ProjectModalProps> = ({
         </div>
 
         {/* Modal Body */}
-        <form onSubmit={handleSubmit} className="p-6 space-y-5 max-h-[75vh] overflow-y-auto">
+        <form onSubmit={handleSubmit} className="p-6 space-y-6 max-h-[75vh] overflow-y-auto">
           {error && (
             <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 flex items-center gap-2 text-xs text-rose-400">
               <AlertCircle className="w-4 h-4 flex-shrink-0" />
@@ -143,20 +310,29 @@ export const ProjectModal: FC<ProjectModalProps> = ({
 
           {/* Section 1: Core Identifiers */}
           <div>
-            <h4 className="text-xs font-bold text-indigo-400 uppercase tracking-wider mb-3">
+            <h4 className="text-xs font-bold text-indigo-400 uppercase tracking-wider mb-3 flex items-center gap-1.5">
+              <Activity className="w-3.5 h-3.5 text-indigo-400" />
               1. Identitas Proyek & Area
             </h4>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
               <div>
-                <label className="text-[11px] font-semibold text-slate-300 block mb-1">
-                  Project Definition *
-                </label>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="text-[11px] font-semibold text-slate-300">
+                    Project Definition <span className="text-[10px] text-slate-400 font-normal">(Opsional)</span>
+                  </label>
+                  <button
+                    type="button"
+                    onClick={handleGenerateDefinition}
+                    className="text-[10px] text-indigo-400 hover:text-indigo-300 underline"
+                  >
+                    Auto ID
+                  </button>
+                </div>
                 <input
                   type="text"
-                  required
                   value={formData.projectDefinition || ''}
                   onChange={(e) => setFormData({ ...formData, projectDefinition: e.target.value })}
-                  placeholder="e.g. GOV0000850"
+                  placeholder="e.g. GOV0000850 (kosongkan untuk auto)"
                   className="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-xs text-slate-200 focus:outline-none focus:border-blue-500 font-mono"
                 />
               </div>
@@ -222,10 +398,273 @@ export const ProjectModal: FC<ProjectModalProps> = ({
             </div>
           </div>
 
-          {/* Section 3: SAP Status & Phase FO */}
+          {/* Section 3: PANJANG RELOKASI, KEBUTUHAN KABEL FO & COAX (MANUAL INPUT) */}
+          <div className="pt-3 border-t border-slate-800 bg-slate-950/60 p-4 rounded-2xl border border-indigo-500/30 space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <div className="p-2 rounded-xl bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">
+                  <Ruler className="w-4 h-4" />
+                </div>
+                <div>
+                  <h4 className="text-xs font-black text-indigo-300 uppercase tracking-wider">
+                    2. Panjang Relokasi & Kebutuhan Kabel (Input Manual)
+                  </h4>
+                  <p className="text-[11px] text-slate-400">
+                    Masukkan panjang jalur relokasi dan total kebutuhan kabel FO serta Coax
+                  </p>
+                </div>
+              </div>
+
+              {/* Total Kabel Quick Pill */}
+              <div className="flex items-center gap-2 bg-slate-900 px-3 py-1.5 rounded-xl border border-slate-800">
+                <span className="text-[11px] text-slate-400">Total Kabel:</span>
+                <span className="text-xs font-black text-indigo-400">
+                  {currentTotalCable.toLocaleString()} m
+                </span>
+              </div>
+            </div>
+
+            {/* 3 Manual Input Fields: Panjang Relokasi, Kabel FO, Kabel Coax */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+              {/* Field 1: Panjang Relokasi */}
+              <div className="p-3 bg-slate-900/90 rounded-xl border border-indigo-500/30 focus-within:border-indigo-400 transition">
+                <div className="flex items-center justify-between mb-1">
+                  <label className="text-[11px] font-bold text-indigo-300 flex items-center gap-1">
+                    <span>Panjang Relokasi</span>
+                  </label>
+                  <span className="text-[10px] px-1.5 py-0.5 rounded bg-indigo-950 text-indigo-300 border border-indigo-800 font-mono">
+                    Meter (m)
+                  </span>
+                </div>
+                <div className="relative mt-1">
+                  <input
+                    type="number"
+                    min="0"
+                    step="1"
+                    value={formData.panjangRelokasi ?? 0}
+                    onChange={(e) => handlePanjangRelokasiChange(Number(e.target.value))}
+                    placeholder="0"
+                    className="w-full pr-8 pl-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-sm font-bold text-white focus:outline-none focus:border-indigo-500 font-mono"
+                  />
+                  <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-slate-400 font-medium">
+                    m
+                  </span>
+                </div>
+                <span className="text-[10px] text-slate-400 mt-1 block">
+                  {currentPanjang >= 1000
+                    ? `Setara ${(currentPanjang / 1000).toFixed(2)} Kilometer (KM)`
+                    : 'Panjang jalur rute penarikan'}
+                </span>
+              </div>
+
+              {/* Field 2: Kebutuhan Kabel FO */}
+              <div className="p-3 bg-slate-900/90 rounded-xl border border-blue-500/30 focus-within:border-blue-400 transition">
+                <div className="flex items-center justify-between mb-1">
+                  <label className="text-[11px] font-bold text-blue-300 flex items-center gap-1">
+                    <span>Kebutuhan Kabel FO</span>
+                  </label>
+                  <span className="text-[10px] px-1.5 py-0.5 rounded bg-blue-950 text-blue-300 border border-blue-800 font-mono">
+                    Meter (m)
+                  </span>
+                </div>
+                <div className="relative mt-1">
+                  <input
+                    type="number"
+                    min="0"
+                    step="1"
+                    value={formData.kebutuhanKabelFO ?? 0}
+                    onChange={(e) => handleKabelFOChange(Number(e.target.value))}
+                    placeholder="0"
+                    className="w-full pr-8 pl-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-sm font-bold text-white focus:outline-none focus:border-blue-500 font-mono"
+                  />
+                  <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-slate-400 font-medium">
+                    m
+                  </span>
+                </div>
+                <span className="text-[10px] text-slate-400 mt-1 block">
+                  Total kabel Fiber Optic yang dibutuhkan
+                </span>
+              </div>
+
+              {/* Field 3: Kebutuhan Kabel Coax */}
+              <div className="p-3 bg-slate-900/90 rounded-xl border border-purple-500/30 focus-within:border-purple-400 transition">
+                <div className="flex items-center justify-between mb-1">
+                  <label className="text-[11px] font-bold text-purple-300 flex items-center gap-1">
+                    <span>Kebutuhan Kabel Coax</span>
+                  </label>
+                  <span className="text-[10px] px-1.5 py-0.5 rounded bg-purple-950 text-purple-300 border border-purple-800 font-mono">
+                    Meter (m)
+                  </span>
+                </div>
+                <div className="relative mt-1">
+                  <input
+                    type="number"
+                    min="0"
+                    step="1"
+                    value={formData.kebutuhanKabelCoax ?? 0}
+                    onChange={(e) => handleKabelCoaxChange(Number(e.target.value))}
+                    placeholder="0"
+                    className="w-full pr-8 pl-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-sm font-bold text-white focus:outline-none focus:border-purple-500 font-mono"
+                  />
+                  <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-slate-400 font-medium">
+                    m
+                  </span>
+                </div>
+                <span className="text-[10px] text-slate-400 mt-1 block">
+                  Total kabel Coaxial (jika ada pekerjaan Coax)
+                </span>
+              </div>
+            </div>
+
+            {/* Optional Logistics / MR / Core Breakdown Expander */}
+            <div className="pt-2">
+              <button
+                type="button"
+                onClick={() => setShowCoreBreakdown(!showCoreBreakdown)}
+                className="flex items-center justify-between w-full py-2 px-3 bg-slate-900 hover:bg-slate-850 rounded-xl border border-slate-800 text-xs font-semibold text-slate-300 transition"
+              >
+                <div className="flex items-center gap-2">
+                  <Package className="w-3.5 h-3.5 text-indigo-400" />
+                  <span>Rincian Spesifik Core FO & Tipe Coax (Opsional / Breakdown)</span>
+                </div>
+                {showCoreBreakdown ? (
+                  <ChevronUp className="w-4 h-4 text-slate-400" />
+                ) : (
+                  <ChevronDown className="w-4 h-4 text-slate-400" />
+                )}
+              </button>
+
+              {showCoreBreakdown && (
+                <div className="mt-3 p-4 bg-slate-950 rounded-xl border border-slate-800 space-y-4 animate-in fade-in duration-200">
+                  {/* Nomor MR & Lokasi Gudang */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pb-3 border-b border-slate-800">
+                    <div>
+                      <label className="text-[11px] font-semibold text-slate-300 block mb-1">
+                        Nomor MR (Material Request)
+                      </label>
+                      <input
+                        type="text"
+                        value={materialData.nomorMR || ''}
+                        onChange={(e) =>
+                          setMaterialData({ ...materialData, nomorMR: e.target.value })
+                        }
+                        placeholder="e.g. 92805"
+                        className="w-full px-3 py-2 bg-slate-900 border border-slate-700 rounded-xl text-xs text-slate-200 focus:outline-none focus:border-blue-500 font-mono"
+                      />
+                    </div>
+                    <div>
+                      <label className="text-[11px] font-semibold text-slate-300 block mb-1">
+                        Alokasi Gudang / Drum Material
+                      </label>
+                      <input
+                        type="text"
+                        value={materialData.materialAllocation || ''}
+                        onChange={(e) =>
+                          setMaterialData({ ...materialData, materialAllocation: e.target.value })
+                        }
+                        placeholder="e.g. WH CKT / Drum 04"
+                        className="w-full px-3 py-2 bg-slate-900 border border-slate-700 rounded-xl text-xs text-slate-200 focus:outline-none focus:border-blue-500"
+                      />
+                    </div>
+                  </div>
+
+                  {/* Core FO Breakdown */}
+                  <div>
+                    <span className="text-[11px] font-bold text-blue-400 uppercase tracking-wider block mb-2">
+                      Rincian Core Fiber Optic (Meter):
+                    </span>
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                      <div>
+                        <label className="text-[10px] text-slate-400 block mb-0.5">FO 96 Core (m)</label>
+                        <input
+                          type="number"
+                          min="0"
+                          value={materialData.bcaf00024Fo96Core ?? materialData.bcaf00001Fo96F ?? 0}
+                          onChange={(e) => handleCoreChange('bcaf00024Fo96Core', Number(e.target.value))}
+                          className="w-full px-2.5 py-1.5 bg-slate-900 border border-slate-700 rounded-lg text-xs text-slate-200 focus:outline-none focus:border-blue-500"
+                        />
+                      </div>
+                      <div>
+                        <label className="text-[10px] text-slate-400 block mb-0.5">FO 144 Core (m)</label>
+                        <input
+                          type="number"
+                          min="0"
+                          value={materialData.bcaf00013Fo144Core ?? 0}
+                          onChange={(e) => handleCoreChange('bcaf00013Fo144Core', Number(e.target.value))}
+                          className="w-full px-2.5 py-1.5 bg-slate-900 border border-slate-700 rounded-lg text-xs text-slate-200 focus:outline-none focus:border-blue-500"
+                        />
+                      </div>
+                      <div>
+                        <label className="text-[10px] text-slate-400 block mb-0.5">FO 48 Core (m)</label>
+                        <input
+                          type="number"
+                          min="0"
+                          value={materialData.bcaf00022Fo48Core ?? 0}
+                          onChange={(e) => handleCoreChange('bcaf00022Fo48Core', Number(e.target.value))}
+                          className="w-full px-2.5 py-1.5 bg-slate-900 border border-slate-700 rounded-lg text-xs text-slate-200 focus:outline-none focus:border-blue-500"
+                        />
+                      </div>
+                      <div>
+                        <label className="text-[10px] text-slate-400 block mb-0.5">FO 24 Core (m)</label>
+                        <input
+                          type="number"
+                          min="0"
+                          value={materialData.bcaf00017Fo24Core ?? 0}
+                          onChange={(e) => handleCoreChange('bcaf00017Fo24Core', Number(e.target.value))}
+                          className="w-full px-2.5 py-1.5 bg-slate-900 border border-slate-700 rounded-lg text-xs text-slate-200 focus:outline-none focus:border-blue-500"
+                        />
+                      </div>
+                      <div>
+                        <label className="text-[10px] text-slate-400 block mb-0.5">FO 12 Core (m)</label>
+                        <input
+                          type="number"
+                          min="0"
+                          value={materialData.bcaf00010Fo12Core ?? 0}
+                          onChange={(e) => handleCoreChange('bcaf00010Fo12Core', Number(e.target.value))}
+                          className="w-full px-2.5 py-1.5 bg-slate-900 border border-slate-700 rounded-lg text-xs text-slate-200 focus:outline-none focus:border-blue-500"
+                        />
+                      </div>
+                      <div>
+                        <label className="text-[10px] text-slate-400 block mb-0.5">FO 288 Core (m)</label>
+                        <input
+                          type="number"
+                          min="0"
+                          value={materialData.bcaf00020Fo288Core ?? 0}
+                          onChange={(e) => handleCoreChange('bcaf00020Fo288Core', Number(e.target.value))}
+                          className="w-full px-2.5 py-1.5 bg-slate-900 border border-slate-700 rounded-lg text-xs text-slate-200 focus:outline-none focus:border-blue-500"
+                        />
+                      </div>
+                      <div>
+                        <label className="text-[10px] text-slate-400 block mb-0.5">Coax 800 (m)</label>
+                        <input
+                          type="number"
+                          min="0"
+                          value={materialData.bcac0001Coax800 ?? 0}
+                          onChange={(e) => handleCoreChange('bcac0001Coax800', Number(e.target.value))}
+                          className="w-full px-2.5 py-1.5 bg-slate-900 border border-slate-700 rounded-lg text-xs text-slate-200 focus:outline-none focus:border-purple-500"
+                        />
+                      </div>
+                      <div>
+                        <label className="text-[10px] text-slate-400 block mb-0.5">Coax 500 (m)</label>
+                        <input
+                          type="number"
+                          min="0"
+                          value={materialData.bcac0002Coax500 ?? 0}
+                          onChange={(e) => handleCoreChange('bcac0002Coax500', Number(e.target.value))}
+                          className="w-full px-2.5 py-1.5 bg-slate-900 border border-slate-700 rounded-lg text-xs text-slate-200 focus:outline-none focus:border-purple-500"
+                        />
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Section 4: SAP Status & Phase FO */}
           <div className="pt-2 border-t border-slate-800">
             <h4 className="text-xs font-bold text-emerald-400 uppercase tracking-wider mb-3">
-              2. SAP Status & Phase Relokasi
+              3. SAP Status & Phase Relokasi
             </h4>
             <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
               <div>
@@ -248,7 +687,9 @@ export const ProjectModal: FC<ProjectModalProps> = ({
                 </label>
                 <select
                   value={formData.projectStatus || 'Open'}
-                  onChange={(e) => setFormData({ ...formData, projectStatus: e.target.value as ProjectStatus })}
+                  onChange={(e) =>
+                    setFormData({ ...formData, projectStatus: e.target.value as ProjectStatus })
+                  }
                   className="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-xs text-slate-200 focus:outline-none focus:border-blue-500"
                 >
                   <option value="Open">Open</option>
@@ -264,8 +705,10 @@ export const ProjectModal: FC<ProjectModalProps> = ({
                   type="number"
                   min="0"
                   value={formData.planPhaseFO ?? 0}
-                  onChange={(e) => setFormData({ ...formData, planPhaseFO: Number(e.target.value) })}
-                  className="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-xs text-slate-200 focus:outline-none focus:border-blue-500"
+                  onChange={(e) =>
+                    setFormData({ ...formData, planPhaseFO: Number(e.target.value) })
+                  }
+                  className="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-xs text-slate-200 focus:outline-none focus:border-blue-500 font-mono"
                 />
               </div>
 
@@ -277,17 +720,19 @@ export const ProjectModal: FC<ProjectModalProps> = ({
                   type="number"
                   min="0"
                   value={formData.phaseCompletedFO ?? 0}
-                  onChange={(e) => setFormData({ ...formData, phaseCompletedFO: Number(e.target.value) })}
-                  className="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-xs text-slate-200 focus:outline-none focus:border-blue-500"
+                  onChange={(e) =>
+                    setFormData({ ...formData, phaseCompletedFO: Number(e.target.value) })
+                  }
+                  className="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-xs text-slate-200 focus:outline-none focus:border-blue-500 font-mono"
                 />
               </div>
             </div>
           </div>
 
-          {/* Section 4: CO Activity & Progress */}
+          {/* Section 5: CO Activity & Progress */}
           <div className="pt-2 border-t border-slate-800">
             <h4 className="text-xs font-bold text-amber-400 uppercase tracking-wider mb-3">
-              3. CO Activity & Progres Lapangan
+              4. CO Activity & Progres Lapangan
             </h4>
             <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
               <div>
@@ -296,7 +741,9 @@ export const ProjectModal: FC<ProjectModalProps> = ({
                 </label>
                 <select
                   value={formData.coActivity || 'On Going'}
-                  onChange={(e) => setFormData({ ...formData, coActivity: e.target.value as COActivityStatus })}
+                  onChange={(e) =>
+                    setFormData({ ...formData, coActivity: e.target.value as COActivityStatus })
+                  }
                   className="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-xs text-slate-200 focus:outline-none focus:border-blue-500"
                 >
                   <option value="Done">Done</option>
@@ -311,7 +758,9 @@ export const ProjectModal: FC<ProjectModalProps> = ({
                 </label>
                 <select
                   value={formData.civilWork || 'Progress'}
-                  onChange={(e) => setFormData({ ...formData, civilWork: e.target.value as WorkStatus })}
+                  onChange={(e) =>
+                    setFormData({ ...formData, civilWork: e.target.value as WorkStatus })
+                  }
                   className="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-xs text-slate-200 focus:outline-none focus:border-blue-500"
                 >
                   <option value="Done">Done</option>
@@ -326,7 +775,9 @@ export const ProjectModal: FC<ProjectModalProps> = ({
                 </label>
                 <select
                   value={formData.cablePull || 'Progress'}
-                  onChange={(e) => setFormData({ ...formData, cablePull: e.target.value as WorkStatus })}
+                  onChange={(e) =>
+                    setFormData({ ...formData, cablePull: e.target.value as WorkStatus })
+                  }
                   className="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-xs text-slate-200 focus:outline-none focus:border-blue-500"
                 >
                   <option value="Done">Done</option>
@@ -341,7 +792,9 @@ export const ProjectModal: FC<ProjectModalProps> = ({
                 </label>
                 <select
                   value={formData.poStatus || 'RELEASED'}
-                  onChange={(e) => setFormData({ ...formData, poStatus: e.target.value as POStatus })}
+                  onChange={(e) =>
+                    setFormData({ ...formData, poStatus: e.target.value as POStatus })
+                  }
                   className="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-xs text-slate-200 focus:outline-none focus:border-blue-500"
                 >
                   <option value="RELEASED">RELEASED</option>
@@ -352,10 +805,10 @@ export const ProjectModal: FC<ProjectModalProps> = ({
             </div>
           </div>
 
-          {/* Section 5: CO Type & Remarks */}
+          {/* Section 6: CO Type & Dates */}
           <div className="pt-2 border-t border-slate-800">
             <h4 className="text-xs font-bold text-purple-400 uppercase tracking-wider mb-3">
-              4. Tipe CO & Catatan Pembaruan
+              5. Tipe CO & Tanggal Pelaksanaan
             </h4>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
               <div>
@@ -379,26 +832,80 @@ export const ProjectModal: FC<ProjectModalProps> = ({
                 <label className="text-[11px] font-semibold text-slate-300 block mb-1">
                   Bulan Pelaksanaan
                 </label>
-                <input
-                  type="text"
-                  value={formData.months || ''}
-                  onChange={(e) => setFormData({ ...formData, months: e.target.value })}
-                  placeholder="e.g. Aug, Sep, Oct"
-                  className="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-xs text-slate-200 focus:outline-none focus:border-blue-500"
-                />
+                <div className="flex gap-1.5">
+                  <select
+                    value={formData.months || ''}
+                    onChange={(e) => setFormData({ ...formData, months: e.target.value })}
+                    className="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-xs text-slate-200 focus:outline-none focus:border-blue-500"
+                  >
+                    <option value="">Pilih Bulan...</option>
+                    <option value="Jan">Januari (Jan)</option>
+                    <option value="Feb">Februari (Feb)</option>
+                    <option value="Mar">Maret (Mar)</option>
+                    <option value="Apr">April (Apr)</option>
+                    <option value="Mei">Mei (May)</option>
+                    <option value="Jun">Juni (Jun)</option>
+                    <option value="Jul">Juli (Jul)</option>
+                    <option value="Ags">Agustus (Aug)</option>
+                    <option value="Sep">September (Sep)</option>
+                    <option value="Okt">Oktober (Oct)</option>
+                    <option value="Nov">November (Nov)</option>
+                    <option value="Des">Desember (Dec)</option>
+                  </select>
+                </div>
               </div>
 
               <div>
-                <label className="text-[11px] font-semibold text-slate-300 block mb-1">
-                  Target Termination Date
-                </label>
-                <input
-                  type="text"
-                  value={formData.terminationDate || ''}
-                  onChange={(e) => setFormData({ ...formData, terminationDate: e.target.value })}
-                  placeholder="e.g. 25/09/2026"
-                  className="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-xs text-slate-200 focus:outline-none focus:border-blue-500"
-                />
+                <div className="flex items-center justify-between mb-1">
+                  <label className="text-[11px] font-semibold text-slate-300 flex items-center gap-1">
+                    <Calendar className="w-3.5 h-3.5 text-indigo-400" />
+                    Target Termination Date
+                  </label>
+                  <span className="text-[10px] text-slate-500">DD/MM/YYYY</span>
+                </div>
+                <div className="flex gap-1.5">
+                  <input
+                    type="text"
+                    value={formData.terminationDate || ''}
+                    onChange={(e) =>
+                      setFormData({ ...formData, terminationDate: e.target.value })
+                    }
+                    placeholder="e.g. 25/09/2026"
+                    className="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-xs text-slate-200 focus:outline-none focus:border-blue-500 font-mono"
+                  />
+                  <input
+                    type="date"
+                    title="Pilih dari Kalender"
+                    onChange={(e) => {
+                      if (e.target.value) {
+                        const [y, m, d] = e.target.value.split('-');
+                        const formatted = `${d}/${m}/${y}`;
+                        const monthNames = [
+                          'Jan',
+                          'Feb',
+                          'Mar',
+                          'Apr',
+                          'Mei',
+                          'Jun',
+                          'Jul',
+                          'Ags',
+                          'Sep',
+                          'Okt',
+                          'Nov',
+                          'Des'
+                        ];
+                        const monthIdx = parseInt(m, 10) - 1;
+                        setFormData({
+                          ...formData,
+                          terminationDate: formatted,
+                          months: monthNames[monthIdx] || formData.months,
+                          years: parseInt(y, 10) || formData.years
+                        });
+                      }
+                    }}
+                    className="px-2 py-2 bg-slate-900 border border-slate-700 rounded-xl text-xs text-slate-300 focus:outline-none focus:border-blue-500 cursor-pointer"
+                  />
+                </div>
               </div>
             </div>
 

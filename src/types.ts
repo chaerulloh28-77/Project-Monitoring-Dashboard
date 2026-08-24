@@ -6,12 +6,15 @@ export type WorkStatus = 'Done' | 'Progress' | 'Not Yet' | 'Half Taken';
 export type COActivityStatus = 'Done' | 'On Going' | 'Not Yet';
 export type COType = 'FO' | 'Coax' | 'Fo & Coax' | 'Completed' | 'On Plan';
 export type ProjectStatus = 'Open' | 'Closed';
+export type PriorityLevel = 'P1' | 'P2' | 'P3';
 
 export interface ProjectMaterial {
   statusApproval?: string;
   nomorMR?: string;
   materialAllocation?: string;
-  panjangRelokasi?: number;
+  panjangRelokasi?: number; // Panjang Relokasi (Meter)
+  kebutuhanKabelFO?: number; // Total Kebutuhan Kabel FO (Meter)
+  kebutuhanKabelCoax?: number; // Total Kebutuhan Kabel Coax (Meter)
   bcac0001Coax800?: number;
   bcac0002Coax500?: number;
   bcaf00001Fo96F?: number;
@@ -52,6 +55,10 @@ export interface ProjectItem {
   coType: COType;
   projectStatus: ProjectStatus;
   updateRemarks: string;
+  panjangRelokasi?: number; // Manual input: Panjang Relokasi (Meter)
+  kebutuhanKabelFO?: number; // Manual input: Kebutuhan Kabel FO (Meter)
+  kebutuhanKabelCoax?: number; // Manual input: Kebutuhan Kabel Coax (Meter)
+  priority?: PriorityLevel; // Priority P1, P2, P3
   material?: ProjectMaterial;
   createdAt?: string;
   updatedAt?: string;
@@ -102,4 +109,5 @@ export interface FilterState {
   vendor: string;
   civilWork: string;
   cablePull: string;
+  priority?: string;
 }
