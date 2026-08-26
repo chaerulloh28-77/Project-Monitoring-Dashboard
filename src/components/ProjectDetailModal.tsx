@@ -26,6 +26,7 @@ import {
   formatCableLength
 } from '../utils/materialUtils';
 import { calculateProjectPriority } from '../utils/priorityUtils';
+import { getProjectDatelineInfo } from '../utils/dateUtils';
 
 interface ProjectDetailModalProps {
   isOpen: boolean;
@@ -51,6 +52,7 @@ export const ProjectDetailModal: FC<ProjectDetailModalProps> = ({
     : 0;
 
   const priorityInfo = calculateProjectPriority(project);
+  const datelineInfo = getProjectDatelineInfo(project);
   const panjangRelokasi = getPanjangRelokasi(project);
   const kabelFO = getKebutuhanKabelFO(project);
   const kabelCoax = getKebutuhanKabelCoax(project);
@@ -295,9 +297,16 @@ export const ProjectDetailModal: FC<ProjectDetailModalProps> = ({
                   <span className="text-slate-400">Cable Pulling Progress:</span>
                   <span className="font-semibold text-slate-200">{project.cablePull || '-'}</span>
                 </div>
-                <div className="flex justify-between py-1 border-b border-slate-800">
-                  <span className="text-slate-400">Target Termination Date:</span>
-                  <span className="font-semibold text-amber-400">{project.terminationDate || '-'}</span>
+                <div className="flex items-center justify-between py-1 border-b border-slate-800">
+                  <span className="text-slate-400">Dateline / Tanggal Pemutusan:</span>
+                  <div className="flex items-center gap-1.5">
+                    <span className="font-bold text-amber-300 font-mono">
+                      {datelineInfo.dateString}
+                    </span>
+                    <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${datelineInfo.badgeClass}`}>
+                      {datelineInfo.statusLabel}
+                    </span>
+                  </div>
                 </div>
                 <div className="flex justify-between py-1 border-b border-slate-800">
                   <span className="text-slate-400">Network Activity:</span>

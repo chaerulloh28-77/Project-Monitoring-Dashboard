@@ -188,3 +188,161 @@ export function getMonthCalendarDays(year: number, monthIndex: number) {
 
   return days;
 }
+
+export interface DatelineInfo {
+  dateString: string; // e.g. "25/09/2026" or "Sep 2026" or "Tahun 2026"
+  fullDateString: string; // e.g. "25 September 2026"
+  hasSpecificDay: boolean;
+  daysRemaining: number | null; // positive = future, 0 = today, negative = past
+  status: 'overdue' | 'today' | 'urgent' | 'upcoming' | 'month-target' | 'completed' | 'unspecified';
+  statusLabel: string;
+  badgeClass: string;
+  iconColor: string;
+  isOverdue: boolean;
+}
+
+/**
+ * Calculates dateline (tanggal pemutusan / target cutover) information and urgency
+ */
+export function getProjectDatelineInfo(project: ProjectItem, refDate: Date = new Date()): DatelineInfo {
+  const parsed = parseProjectDate(project);
+  const isClosed = project.projectStatus === 'Closed' || project.coActivity === 'Done';
+
+  if (isClosed) {
+    return {
+      dateString: project.terminationDate || parsed.formatted,
+      fullDateString: parsed.formatted,
+      hasSpecificDay: parsed.day !== null,
+      daysRemaining: null,
+      status: 'completed',
+      statusLabel: 'Selesai',
+      badgeClass: 'bg-emerald-950/40 text-emerald-300 border border-emerald-800/40',
+      iconColor: 'text-emerald-400',
+      isOverdue: false
+    };
+  }
+
+  // If specific day, month, year available
+  if (parsed.day !== null && parsed.monthIndex !== null) {
+    const targetDate = new Date(parsed.year, parsed.monthIndex, parsed.day);
+    const today = new Date(refDate.getFullYear(), refDate.getMonth(), refDate.getDate());
+    const diffTime = targetDate.getTime() - today.getTime();
+    const diffDays = Math.round(diffTime / (1000 * 60 * 60 * 24));
+
+    const dateStr = `${String(parsed.day).padStart(2, '0')}/${String(parsed.monthIndex + 1).padStart(2, '0')}/${parsed.year}`;
+    const monthName = INDONESIAN_MONTHS[parsed.monthIndex]?.full || '';
+    const fullDateStr = `${parsed.day} ${monthName} ${parsed.year}`;
+
+    if (diffDays < 0) {
+      return {
+        dateString: dateStr,
+        fullDateString: fullDateStr,
+        hasSpecificDay: true,
+        daysRemaining: diffDays,
+        status: 'overdue',
+        statusLabel: `Lewat ${Math.abs(diffDays)} hari`,
+        badgeClass: 'bg-rose-500/20 text-rose-300 border border-rose-500/40 shadow-sm shadow-rose-950/40',
+        iconColor: 'text-rose-400',
+        isOverdue: true
+      };
+    } else if (diffDays === 0) {
+      return {
+        dateString: dateStr,
+        fullDateString: fullDateStr,
+        hasSpecificDay: true,
+        daysRemaining: 0,
+        status: 'today',
+        statusLabel: 'Hari Ini!',
+        badgeClass: 'bg-amber-500/20 text-amber-300 border border-amber-500/40 animate-pulse',
+        iconColor: 'text-amber-400',
+        isOverdue: false
+      };
+    } else if (diffDays <= 7) {
+      return {
+        dateString: dateStr,
+        fullDateString: fullDateStr,
+        hasSpecificDay: true,
+        daysRemaining: diffDays,
+        status: 'urgent',
+        statusLabel: `${diffDays} hari lagi`,
+        badgeClass: 'bg-amber-500/15 text-amber-300 border border-amber-500/30',
+        iconColor: 'text-amber-400',
+        isOverdue: false
+      };
+    } else {
+      return {
+        dateString: dateStr,
+        fullDateString: fullDateStr,
+        hasSpecificDay: true,
+        daysRemaining: diffDays,
+        status: 'upcoming',
+        statusLabel: `${diffDays} hari lagi`,
+        badgeClass: 'bg-blue-500/15 text-blue-300 border border-blue-500/30',
+        iconColor: 'text-blue-400',
+        isOverdue: false
+      };
+    }
+  }
+
+  // If only month and year are known
+  if (parsed.monthIndex !== null) {
+    const currentMonthIdx = refDate.getMonth();
+    const currentYear = refDate.getFullYear();
+    const monthName = INDONESIAN_MONTHS[parsed.monthIndex]?.short || project.months || 'Bln';
+    const dateStr = `${monthName} ${parsed.year}`;
+    const fullDateStr = `${INDONESIAN_MONTHS[parsed.monthIndex]?.full || monthName} ${parsed.year}`;
+
+    const isPastMonth = parsed.year < currentYear || (parsed.year === currentYear && parsed.monthIndex < currentMonthIdx);
+    const isCurrentMonth = parsed.year === currentYear && parsed.monthIndex === currentMonthIdx;
+
+    if (isPastMonth) {
+      return {
+        dateString: dateStr,
+        fullDateString: fullDateStr,
+        hasSpecificDay: false,
+        daysRemaining: null,
+        status: 'overdue',
+        statusLabel: 'Bulan Lalu (Lewat)',
+        badgeClass: 'bg-rose-500/20 text-rose-300 border border-rose-500/40',
+        iconColor: 'text-rose-400',
+        isOverdue: true
+      };
+    } else if (isCurrentMonth) {
+      return {
+        dateString: dateStr,
+        fullDateString: fullDateStr,
+        hasSpecificDay: false,
+        daysRemaining: null,
+        status: 'urgent',
+        statusLabel: 'Target Bulan Ini',
+        badgeClass: 'bg-amber-500/15 text-amber-300 border border-amber-500/30',
+        iconColor: 'text-amber-400',
+        isOverdue: false
+      };
+    } else {
+      return {
+        dateString: dateStr,
+        fullDateString: fullDateStr,
+        hasSpecificDay: false,
+        daysRemaining: null,
+        status: 'month-target',
+        statusLabel: `Target ${monthName}`,
+        badgeClass: 'bg-slate-800 text-slate-300 border border-slate-700',
+        iconColor: 'text-indigo-400',
+        isOverdue: false
+      };
+    }
+  }
+
+  return {
+    dateString: project.terminationDate || `Tahun ${project.years || 2026}`,
+    fullDateString: `Tahun ${project.years || 2026}`,
+    hasSpecificDay: false,
+    daysRemaining: null,
+    status: 'unspecified',
+    statusLabel: `Tahun ${project.years || 2026}`,
+    badgeClass: 'bg-slate-800/80 text-slate-400 border border-slate-700/60',
+    iconColor: 'text-slate-500',
+    isOverdue: false
+  };
+}

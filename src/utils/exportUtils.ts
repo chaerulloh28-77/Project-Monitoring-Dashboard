@@ -7,6 +7,7 @@ import {
   getTotalKebutuhanKabel
 } from './materialUtils';
 import { calculateProjectPriority } from './priorityUtils';
+import { getProjectDatelineInfo } from './dateUtils';
 
 export function exportProjectsToExcel(projects: ProjectItem[], filename = 'Project_Monitoring_Report.xlsx') {
   const wb = XLSX.utils.book_new();
@@ -16,6 +17,7 @@ export function exportProjectsToExcel(projects: ProjectItem[], filename = 'Proje
   // ==========================================
   const sheet1Rows = projects.map((p, idx) => {
     const prio = calculateProjectPriority(p);
+    const dateline = getProjectDatelineInfo(p);
     return {
       'No': idx + 1,
       'Project ID': p.id,
@@ -23,6 +25,8 @@ export function exportProjectsToExcel(projects: ProjectItem[], filename = 'Proje
       'Priority': prio.level,
       'Keterangan Priority': prio.reason,
       'Project Description': p.projectDescription,
+      'Dateline / Tanggal Pemutusan': dateline.dateString,
+      'Status Dateline': dateline.statusLabel,
       'Vendor Name': p.vendorName,
       'Area': p.area,
       'Tahun': p.years,
@@ -225,6 +229,7 @@ export function exportProjectsToExcel(projects: ProjectItem[], filename = 'Proje
 export function exportProjectsToCSV(projects: ProjectItem[], filename = 'Project_Monitoring_Report.csv') {
   const mainRows = projects.map((p, idx) => {
     const prio = calculateProjectPriority(p);
+    const dateline = getProjectDatelineInfo(p);
     return {
       No: idx + 1,
       ProjectID: p.id,
@@ -232,6 +237,8 @@ export function exportProjectsToCSV(projects: ProjectItem[], filename = 'Project
       Priority: prio.level,
       PriorityReason: `"${prio.reason.replace(/"/g, '""')}"`,
       Description: `"${(p.projectDescription || '').replace(/"/g, '""')}"`,
+      Dateline: `"${dateline.dateString}"`,
+      DatelineStatus: `"${dateline.statusLabel}"`,
       Vendor: `"${(p.vendorName || '').replace(/"/g, '""')}"`,
       SAP: p.sap,
       Area: p.area,

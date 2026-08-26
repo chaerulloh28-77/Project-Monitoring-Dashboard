@@ -857,11 +857,11 @@ export const ProjectModal: FC<ProjectModalProps> = ({
 
               <div>
                 <div className="flex items-center justify-between mb-1">
-                  <label className="text-[11px] font-semibold text-slate-300 flex items-center gap-1">
+                  <label className="text-[11px] font-bold text-indigo-300 flex items-center gap-1">
                     <Calendar className="w-3.5 h-3.5 text-indigo-400" />
-                    Target Termination Date
+                    <span>Dateline / Tanggal Pemutusan</span>
                   </label>
-                  <span className="text-[10px] text-slate-500">DD/MM/YYYY</span>
+                  <span className="text-[10px] text-slate-400 font-mono">DD/MM/YYYY</span>
                 </div>
                 <div className="flex gap-1.5">
                   <input
@@ -871,7 +871,7 @@ export const ProjectModal: FC<ProjectModalProps> = ({
                       setFormData({ ...formData, terminationDate: e.target.value })
                     }
                     placeholder="e.g. 25/09/2026"
-                    className="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-xs text-slate-200 focus:outline-none focus:border-blue-500 font-mono"
+                    className="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-xs text-slate-200 focus:outline-none focus:border-indigo-500 font-mono font-medium"
                   />
                   <input
                     type="date"
@@ -903,9 +903,12 @@ export const ProjectModal: FC<ProjectModalProps> = ({
                         });
                       }
                     }}
-                    className="px-2 py-2 bg-slate-900 border border-slate-700 rounded-xl text-xs text-slate-300 focus:outline-none focus:border-blue-500 cursor-pointer"
+                    className="px-2 py-2 bg-slate-900 border border-slate-700 rounded-xl text-xs text-slate-300 focus:outline-none focus:border-indigo-500 cursor-pointer"
                   />
                 </div>
+                <span className="text-[10px] text-slate-400 mt-1 block">
+                  Batas tanggal target pemutusan jaringan / cutover relokasi
+                </span>
               </div>
             </div>
 

@@ -19,7 +19,8 @@ import {
   AlertTriangle,
   FileSpreadsheet,
   Flame,
-  AlertCircle
+  AlertCircle,
+  Calendar
 } from 'lucide-react';
 import { ProjectItem, FilterState } from '../types';
 import {
@@ -29,6 +30,7 @@ import {
   formatCableLength
 } from '../utils/materialUtils';
 import { calculateProjectPriority } from '../utils/priorityUtils';
+import { getProjectDatelineInfo, parseProjectDate } from '../utils/dateUtils';
 
 interface ProjectTableProps {
   projects: ProjectItem[];
@@ -162,6 +164,14 @@ export const ProjectTable: FC<ProjectTableProps> = ({
         const valA = weight[prioA] || 99;
         const valB = weight[prioB] || 99;
         return sortOrder === 'asc' ? valA - valB : valB - valA;
+      }
+
+      if (sortField === 'terminationDate') {
+        const dateA = parseProjectDate(a);
+        const dateB = parseProjectDate(b);
+        const scoreA = dateA.year * 10000 + (dateA.monthIndex ?? 0) * 100 + (dateA.day ?? 0);
+        const scoreB = dateB.year * 10000 + (dateB.monthIndex ?? 0) * 100 + (dateB.day ?? 0);
+        return sortOrder === 'asc' ? scoreA - scoreB : scoreB - scoreA;
       }
 
       const valA = (a as any)[sortField] ?? '';
@@ -495,6 +505,13 @@ export const ProjectTable: FC<ProjectTableProps> = ({
                   <ArrowUpDown className="w-3 h-3" />
                 </div>
               </th>
+              <th className="p-3 text-center cursor-pointer hover:text-slate-200 min-w-[125px]" onClick={() => handleSort('terminationDate')}>
+                <div className="flex items-center justify-center gap-1">
+                  <Calendar className="w-3.5 h-3.5 text-indigo-400" />
+                  <span>Dateline Pemutusan</span>
+                  <ArrowUpDown className="w-3 h-3" />
+                </div>
+              </th>
               <th className="p-3 cursor-pointer hover:text-slate-200" onClick={() => handleSort('vendorName')}>
                 <div className="flex items-center gap-1">
                   <span>Vendor Partner</span>
@@ -538,7 +555,7 @@ export const ProjectTable: FC<ProjectTableProps> = ({
           <tbody className="divide-y divide-slate-800/60 bg-slate-900/40">
             {currentRecords.length === 0 ? (
               <tr>
-                <td colSpan={12} className="p-8 text-center text-slate-500">
+                <td colSpan={13} className="p-8 text-center text-slate-500">
                   <div className="flex flex-col items-center justify-center gap-2">
                     <AlertTriangle className="w-8 h-8 text-amber-500/60" />
                     <span className="text-sm font-medium">Tidak ada project yang sesuai dengan filter.</span>
@@ -555,6 +572,7 @@ export const ProjectTable: FC<ProjectTableProps> = ({
               currentRecords.map((p) => {
                 const isSelected = selectedIds.includes(p.id);
                 const priorityInfo = calculateProjectPriority(p);
+                const datelineInfo = getProjectDatelineInfo(p);
 
                 return (
                   <tr
@@ -616,6 +634,22 @@ export const ProjectTable: FC<ProjectTableProps> = ({
                           Remarks: {p.updateRemarks}
                         </div>
                       )}
+                    </td>
+
+                    {/* Dateline / Tanggal Pemutusan */}
+                    <td className="p-3 text-center min-w-[120px]">
+                      <div className="inline-flex flex-col items-center gap-1">
+                        <div className="flex items-center gap-1.5 font-mono text-xs font-bold text-slate-100">
+                          <Calendar className={`w-3.5 h-3.5 ${datelineInfo.iconColor}`} />
+                          <span>{datelineInfo.dateString}</span>
+                        </div>
+                        <span
+                          title={datelineInfo.fullDateString}
+                          className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold ${datelineInfo.badgeClass}`}
+                        >
+                          {datelineInfo.statusLabel}
+                        </span>
+                      </div>
                     </td>
 
                     {/* Vendor Name */}
