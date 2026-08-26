@@ -8,6 +8,7 @@ import {
 } from './materialUtils';
 import { calculateProjectPriority } from './priorityUtils';
 import { getProjectDatelineInfo } from './dateUtils';
+import { getProgressConstruction } from './constructionUtils';
 
 export function exportProjectsToExcel(projects: ProjectItem[], filename = 'Project_Monitoring_Report.xlsx') {
   const wb = XLSX.utils.book_new();
@@ -18,6 +19,7 @@ export function exportProjectsToExcel(projects: ProjectItem[], filename = 'Proje
   const sheet1Rows = projects.map((p, idx) => {
     const prio = calculateProjectPriority(p);
     const dateline = getProjectDatelineInfo(p);
+    const progressVal = getProgressConstruction(p);
     return {
       'No': idx + 1,
       'Project ID': p.id,
@@ -25,6 +27,8 @@ export function exportProjectsToExcel(projects: ProjectItem[], filename = 'Proje
       'Priority': prio.level,
       'Keterangan Priority': prio.reason,
       'Project Description': p.projectDescription,
+      'Progress Construction (%)': `${progressVal}%`,
+      'Civil Work Status': p.civilWork,
       'Dateline / Tanggal Pemutusan': dateline.dateString,
       'Status Dateline': dateline.statusLabel,
       'Vendor Name': p.vendorName,
@@ -52,6 +56,10 @@ export function exportProjectsToExcel(projects: ProjectItem[], filename = 'Proje
     { wch: 10 }, // Priority
     { wch: 28 }, // Keterangan Priority
     { wch: 40 }, // Description
+    { wch: 24 }, // Progress Construction %
+    { wch: 18 }, // Civil Work Status
+    { wch: 26 }, // Dateline
+    { wch: 16 }, // Status Dateline
     { wch: 30 }, // Vendor
     { wch: 10 }, // Area
     { wch: 8 },  // Tahun
@@ -77,6 +85,7 @@ export function exportProjectsToExcel(projects: ProjectItem[], filename = 'Proje
     const completed = p.phaseCompletedFO || 0;
     const remaining = Math.max(0, plan - completed);
     const progressPercent = plan > 0 ? `${Math.min(100, Math.round((completed / plan) * 100))}%` : '0%';
+    const constrProgress = getProgressConstruction(p);
 
     return {
       'No': idx + 1,
@@ -84,6 +93,8 @@ export function exportProjectsToExcel(projects: ProjectItem[], filename = 'Proje
       'Project Definition': p.projectDefinition,
       'Vendor Name': p.vendorName,
       'Area': p.area,
+      'Progress Construction (%)': `${constrProgress}%`,
+      'Civil Work': p.civilWork,
       'SAP Status (UP / NY)': p.sap,
       'Network Activity Status': p.networkActivityStatus,
       'PO Status': p.poStatus,
@@ -105,6 +116,8 @@ export function exportProjectsToExcel(projects: ProjectItem[], filename = 'Proje
     { wch: 18 }, // Project Definition
     { wch: 30 }, // Vendor
     { wch: 10 }, // Area
+    { wch: 24 }, // Progress Construction %
+    { wch: 16 }, // Civil Work
     { wch: 16 }, // SAP
     { wch: 18 }, // Network Status
     { wch: 14 }, // PO Status
@@ -129,6 +142,7 @@ export function exportProjectsToExcel(projects: ProjectItem[], filename = 'Proje
     'Project Description': p.projectDescription,
     'Vendor Name': p.vendorName,
     'Area': p.area,
+    'Progress Construction (%)': `${getProgressConstruction(p)}%`,
     'Status CO Activity': p.coActivity,
     'Pekerjaan Civil (Civil Work)': p.civilWork,
     'Penarikan Kabel (Cable Pull)': p.cablePull,
@@ -148,6 +162,7 @@ export function exportProjectsToExcel(projects: ProjectItem[], filename = 'Proje
     { wch: 38 }, // Description
     { wch: 30 }, // Vendor
     { wch: 10 }, // Area
+    { wch: 24 }, // Progress Construction %
     { wch: 18 }, // CO Activity
     { wch: 22 }, // Civil Work
     { wch: 22 }, // Cable Pull
@@ -240,13 +255,14 @@ export function exportProjectsToCSV(projects: ProjectItem[], filename = 'Project
       Dateline: `"${dateline.dateString}"`,
       DatelineStatus: `"${dateline.statusLabel}"`,
       Vendor: `"${(p.vendorName || '').replace(/"/g, '""')}"`,
+      ProgressConstruction: `${getProgressConstruction(p)}%`,
+      CivilWork: p.civilWork,
       SAP: p.sap,
       Area: p.area,
       NetworkStatus: p.networkActivityStatus,
       POStatus: p.poStatus,
       LabourStatus: p.labourStatusSAP,
       MaterialStatus: p.materialStatusSAP,
-      CivilWork: p.civilWork,
       CablePull: p.cablePull,
       Year: p.years,
       Month: p.months || '',

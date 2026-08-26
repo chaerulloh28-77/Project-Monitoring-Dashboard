@@ -14,7 +14,8 @@ import {
   Trash2,
   Ruler,
   Zap,
-  Flame
+  Flame,
+  TrendingUp
 } from 'lucide-react';
 import { ProjectItem } from '../types';
 import {
@@ -27,6 +28,7 @@ import {
 } from '../utils/materialUtils';
 import { calculateProjectPriority } from '../utils/priorityUtils';
 import { getProjectDatelineInfo } from '../utils/dateUtils';
+import { getProgressConstruction, getProgressColorStyles } from '../utils/constructionUtils';
 
 interface ProjectDetailModalProps {
   isOpen: boolean;
@@ -177,6 +179,59 @@ export const ProjectDetailModal: FC<ProjectDetailModalProps> = ({
             </div>
           </div>
 
+          {/* Featured Progress Construction (%) Card */}
+          {(() => {
+            const progress = getProgressConstruction(project);
+            const styleInfo = getProgressColorStyles(progress);
+            return (
+              <div className={`p-4 rounded-xl border ${styleInfo.borderClass} bg-slate-950/90 shadow-xl space-y-3`}>
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <div className="flex items-center gap-3">
+                    <div className="p-2.5 rounded-xl bg-slate-900 border border-slate-800 text-amber-400 shadow-inner">
+                      <TrendingUp className="w-5 h-5 text-amber-400" />
+                    </div>
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <h4 className="text-sm font-bold text-slate-100">
+                          Progress Construction (%)
+                        </h4>
+                        <span className={`px-2.5 py-0.5 rounded-full text-xs font-bold ${styleInfo.badgeClass}`}>
+                          {progress}% • Civil Work: {project.civilWork || (progress === 100 ? 'Done' : progress > 0 ? 'Progress' : 'Not Yet')}
+                        </span>
+                      </div>
+                      <p className="text-xs text-slate-400 mt-0.5">
+                        Indikator progres konstruksi fisik & status pekerjaan lapangan (Otomatis: 100% Done / 1-99% Progress / 0% Not Yet)
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    <div className={`px-3.5 py-1.5 rounded-xl border ${styleInfo.borderClass} bg-slate-900 font-mono text-base font-black ${styleInfo.textClass}`}>
+                      {progress}%
+                    </div>
+                  </div>
+                </div>
+
+                {/* Visual Progress Bar */}
+                <div className="space-y-1.5">
+                  <div className={`w-full h-3.5 rounded-full ${styleInfo.trackClass} overflow-hidden p-0.5 border border-slate-800`}>
+                    <div
+                      className={`h-full rounded-full transition-all duration-500 bg-gradient-to-r ${styleInfo.gradientClass}`}
+                      style={{ width: `${progress}%` }}
+                    />
+                  </div>
+                  <div className="flex justify-between text-[11px] font-mono text-slate-500">
+                    <span className={progress === 0 ? 'text-rose-400 font-bold' : ''}>0% (Not Yet)</span>
+                    <span className={progress >= 1 && progress <= 30 ? 'text-rose-400 font-bold' : ''}>0 - 30%</span>
+                    <span className={progress >= 31 && progress <= 70 ? 'text-amber-400 font-bold' : ''}>31 - 70%</span>
+                    <span className={progress >= 71 && progress <= 99 ? 'text-blue-400 font-bold' : ''}>71 - 99%</span>
+                    <span className={progress === 100 ? 'text-emerald-400 font-bold' : ''}>100% (Done)</span>
+                  </div>
+                </div>
+              </div>
+            );
+          })()}
+
           {/* Section: PANJANG RELOKASI, KEBUTUHAN KABEL FO & COAX HIGHLIGHT */}
           <div className="p-4 bg-slate-950 rounded-xl border border-indigo-500/30 space-y-3">
             <div className="flex items-center justify-between">
@@ -289,8 +344,19 @@ export const ProjectDetailModal: FC<ProjectDetailModalProps> = ({
               </div>
 
               <div className="space-y-2">
+                <div className="flex items-center justify-between py-1 border-b border-slate-800">
+                  <span className="text-slate-400">Progress Construction:</span>
+                  <div className="flex items-center gap-1.5">
+                    <span className="font-bold text-amber-300 font-mono">
+                      {getProgressConstruction(project)}%
+                    </span>
+                    <span className="text-xs text-slate-400">
+                      (Civil: {project.civilWork})
+                    </span>
+                  </div>
+                </div>
                 <div className="flex justify-between py-1 border-b border-slate-800">
-                  <span className="text-slate-400">Civil Work Progress:</span>
+                  <span className="text-slate-400">Civil Work Status:</span>
                   <span className="font-semibold text-slate-200">{project.civilWork || '-'}</span>
                 </div>
                 <div className="flex justify-between py-1 border-b border-slate-800">

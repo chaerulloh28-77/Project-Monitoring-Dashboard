@@ -20,7 +20,8 @@ import {
   FileSpreadsheet,
   Flame,
   AlertCircle,
-  Calendar
+  Calendar,
+  TrendingUp
 } from 'lucide-react';
 import { ProjectItem, FilterState } from '../types';
 import {
@@ -31,6 +32,7 @@ import {
 } from '../utils/materialUtils';
 import { calculateProjectPriority } from '../utils/priorityUtils';
 import { getProjectDatelineInfo, parseProjectDate } from '../utils/dateUtils';
+import { getProgressConstruction, getProgressColorStyles } from '../utils/constructionUtils';
 
 interface ProjectTableProps {
   projects: ProjectItem[];
@@ -164,6 +166,12 @@ export const ProjectTable: FC<ProjectTableProps> = ({
         const valA = weight[prioA] || 99;
         const valB = weight[prioB] || 99;
         return sortOrder === 'asc' ? valA - valB : valB - valA;
+      }
+
+      if (sortField === 'progressConstruction') {
+        const progA = getProgressConstruction(a);
+        const progB = getProgressConstruction(b);
+        return sortOrder === 'asc' ? progA - progB : progB - progA;
       }
 
       if (sortField === 'terminationDate') {
@@ -529,7 +537,13 @@ export const ProjectTable: FC<ProjectTableProps> = ({
                   <ArrowUpDown className="w-3 h-3" />
                 </div>
               </th>
-              <th className="p-3 text-center">PO & Civil</th>
+              <th className="p-3 text-center cursor-pointer hover:text-slate-200 min-w-[155px]" onClick={() => handleSort('progressConstruction')}>
+                <div className="flex items-center justify-center gap-1">
+                  <TrendingUp className="w-3.5 h-3.5 text-amber-400" />
+                  <span>Progress Construction</span>
+                  <ArrowUpDown className="w-3 h-3" />
+                </div>
+              </th>
               <th className="p-3 text-center cursor-pointer hover:text-slate-200" onClick={() => handleSort('coActivity')}>
                 <div className="flex items-center justify-center gap-1">
                   <span>CO Activity</span>
@@ -707,20 +721,36 @@ export const ProjectTable: FC<ProjectTableProps> = ({
                       </span>
                     </td>
 
-                    {/* PO & Civil Work */}
-                    <td className="p-3 text-center">
-                      <div className="flex flex-col items-center gap-1">
-                        <span className={`text-[10px] px-1.5 py-0.5 rounded font-mono ${
-                          p.poStatus === 'RELEASED' ? 'bg-blue-500/20 text-blue-300' : 'bg-slate-800 text-slate-400'
-                        }`}>
-                          PO: {p.poStatus || 'N/A'}
-                        </span>
-                        <span className={`text-[9px] ${
-                          p.civilWork === 'Done' ? 'text-emerald-400' : p.civilWork === 'Progress' ? 'text-amber-400' : 'text-slate-500'
-                        }`}>
-                          Civil: {p.civilWork || 'Not Yet'}
-                        </span>
-                      </div>
+                    {/* Progress Construction (%) & Civil Work */}
+                    <td className="p-3 min-w-[155px]">
+                      {(() => {
+                        const progress = getProgressConstruction(p);
+                        const styleInfo = getProgressColorStyles(progress);
+                        return (
+                          <div className="space-y-1.5 min-w-[140px]">
+                            <div className="flex items-center justify-between gap-1">
+                              <span className={`font-mono text-xs font-bold ${styleInfo.textClass}`}>
+                                {progress}%
+                              </span>
+                              <span className={`px-1.5 py-0.2 rounded text-[10px] font-bold ${styleInfo.badgeClass}`}>
+                                {p.civilWork || (progress === 100 ? 'Done' : progress > 0 ? 'Progress' : 'Not Yet')}
+                              </span>
+                            </div>
+                            <div className={`w-full h-2 rounded-full ${styleInfo.trackClass} overflow-hidden p-0.5 border border-slate-800`}>
+                              <div
+                                className={`h-full rounded-full transition-all duration-300 bg-gradient-to-r ${styleInfo.gradientClass}`}
+                                style={{ width: `${progress}%` }}
+                              />
+                            </div>
+                            <div className="flex justify-between items-center text-[9px] text-slate-500 font-mono">
+                              <span className="truncate">PO: {p.poStatus || 'N/A'}</span>
+                              <span className="font-semibold text-slate-400">
+                                {progress === 100 ? '100% Done' : progress > 0 ? 'On Progress' : '0% NY'}
+                              </span>
+                            </div>
+                          </div>
+                        );
+                      })()}
                     </td>
 
                     {/* CO Activity */}

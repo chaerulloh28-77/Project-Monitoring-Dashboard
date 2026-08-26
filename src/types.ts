@@ -45,6 +45,7 @@ export interface ProjectItem {
   labourStatusSAP: WorkStatus;
   materialStatusSAP: WorkStatus;
   civilWork: WorkStatus;
+  progressConstruction?: number; // Persentase Progress Construction (0 - 100%)
   cablePull: WorkStatus;
   years: number; // 2025 or 2026
   months?: string; // Jan, Feb, etc.

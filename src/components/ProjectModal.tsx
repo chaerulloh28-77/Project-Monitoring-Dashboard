@@ -11,7 +11,8 @@ import {
   Activity,
   ChevronDown,
   ChevronUp,
-  Ruler
+  Ruler,
+  TrendingUp
 } from 'lucide-react';
 import {
   ProjectItem,
@@ -32,6 +33,12 @@ import {
   calculateFOCoresBreakdown,
   calculateCoaxBreakdown
 } from '../utils/materialUtils';
+import {
+  getProgressConstruction,
+  getConstructionStatusFromProgress,
+  getProgressFromConstructionStatus,
+  getProgressColorStyles
+} from '../utils/constructionUtils';
 
 interface ProjectModalProps {
   isOpen: boolean;
@@ -57,6 +64,7 @@ export const ProjectModal: FC<ProjectModalProps> = ({
     labourStatusSAP: 'Done',
     materialStatusSAP: 'Done',
     civilWork: 'Progress',
+    progressConstruction: 50,
     cablePull: 'Progress',
     years: 2026,
     months: 'Aug',
@@ -107,9 +115,12 @@ export const ProjectModal: FC<ProjectModalProps> = ({
       const pPanjang = getPanjangRelokasi(initialProject);
       const pFO = getKebutuhanKabelFO(initialProject);
       const pCoax = getKebutuhanKabelCoax(initialProject);
+      const pProgress = getProgressConstruction(initialProject);
 
       setFormData({
         ...initialProject,
+        progressConstruction: pProgress,
+        civilWork: initialProject.civilWork || getConstructionStatusFromProgress(pProgress),
         panjangRelokasi: pPanjang,
         kebutuhanKabelFO: pFO,
         kebutuhanKabelCoax: pCoax
@@ -145,6 +156,7 @@ export const ProjectModal: FC<ProjectModalProps> = ({
         labourStatusSAP: 'Done',
         materialStatusSAP: 'Done',
         civilWork: 'Progress',
+        progressConstruction: 50,
         cablePull: 'Progress',
         years: 2026,
         months: 'Aug',
@@ -173,6 +185,27 @@ export const ProjectModal: FC<ProjectModalProps> = ({
   }, [initialProject, isOpen]);
 
   if (!isOpen) return null;
+
+  // Handlers for Progress Construction (%) & Civil Work sync
+  const handleProgressConstructionChange = (val: number) => {
+    const safeVal = Math.min(100, Math.max(0, isNaN(val) ? 0 : Math.round(val)));
+    const newCivilStatus = getConstructionStatusFromProgress(safeVal);
+    setFormData((prev) => ({
+      ...prev,
+      progressConstruction: safeVal,
+      civilWork: newCivilStatus
+    }));
+  };
+
+  const handleCivilWorkChange = (newStatus: WorkStatus) => {
+    const currentProg = formData.progressConstruction !== undefined ? Number(formData.progressConstruction) : 50;
+    const newProgress = getProgressFromConstructionStatus(newStatus, currentProg);
+    setFormData((prev) => ({
+      ...prev,
+      civilWork: newStatus,
+      progressConstruction: newProgress
+    }));
+  };
 
   // Handlers for manual cable & relocation inputs
   const handlePanjangRelokasiChange = (val: number) => {
@@ -232,6 +265,8 @@ export const ProjectModal: FC<ProjectModalProps> = ({
     const finalPanjang = Number(formData.panjangRelokasi) || 0;
     const finalFO = Number(formData.kebutuhanKabelFO) || 0;
     const finalCoax = Number(formData.kebutuhanKabelCoax) || 0;
+    const finalProgress = getProgressConstruction(formData);
+    const finalCivilWork = (formData.civilWork as WorkStatus) || getConstructionStatusFromProgress(finalProgress);
 
     const mergedMaterial: ProjectMaterial = {
       ...materialData,
@@ -251,7 +286,8 @@ export const ProjectModal: FC<ProjectModalProps> = ({
       poStatus: (formData.poStatus as POStatus) || 'RELEASED',
       labourStatusSAP: (formData.labourStatusSAP as WorkStatus) || 'Done',
       materialStatusSAP: (formData.materialStatusSAP as WorkStatus) || 'Done',
-      civilWork: (formData.civilWork as WorkStatus) || 'Progress',
+      civilWork: finalCivilWork,
+      progressConstruction: finalProgress,
       cablePull: (formData.cablePull as WorkStatus) || 'Progress',
       years: Number(formData.years) || 2026,
       months: formData.months || 'Aug',
@@ -729,11 +765,106 @@ export const ProjectModal: FC<ProjectModalProps> = ({
             </div>
           </div>
 
-          {/* Section 5: CO Activity & Progress */}
+          {/* Section 4: CO Activity & Progres Lapangan with Progress Construction (%) */}
           <div className="pt-2 border-t border-slate-800">
-            <h4 className="text-xs font-bold text-amber-400 uppercase tracking-wider mb-3">
-              4. CO Activity & Progres Lapangan
-            </h4>
+            <div className="flex items-center justify-between mb-3">
+              <h4 className="text-xs font-bold text-amber-400 uppercase tracking-wider flex items-center gap-1.5">
+                <TrendingUp className="w-3.5 h-3.5 text-amber-400" />
+                <span>4. Progres Lapangan & Progress Construction</span>
+              </h4>
+              <span className="text-[11px] font-semibold text-slate-400">
+                Auto-sync status Civil
+              </span>
+            </div>
+
+            {/* Featured Progress Construction (%) Card */}
+            {(() => {
+              const currentProgress = getProgressConstruction(formData);
+              const styleInfo = getProgressColorStyles(currentProgress);
+
+              return (
+                <div className={`mb-4 p-4 rounded-xl border ${styleInfo.borderClass} bg-slate-950/80 shadow-lg space-y-3`}>
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <label className="text-xs font-bold text-slate-200">
+                          Progress Construction (%)
+                        </label>
+                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${styleInfo.badgeClass}`}>
+                          {styleInfo.progress}% • Civil Work: {formData.civilWork}
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-slate-400 mt-0.5">
+                        Nilai persentase ini otomatis mengubah status Civil Work (<span className="text-emerald-400 font-semibold">100% = Done</span>, <span className="text-amber-400 font-semibold">1-99% = On Progress</span>, <span className="text-rose-400 font-semibold">0% = Not Yet</span>).
+                      </p>
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                      <div className="relative w-24">
+                        <input
+                          type="number"
+                          min="0"
+                          max="100"
+                          step="1"
+                          value={currentProgress}
+                          onChange={(e) => handleProgressConstructionChange(Number(e.target.value))}
+                          className={`w-full pr-7 pl-3 py-1.5 bg-slate-900 border ${styleInfo.borderClass} rounded-xl text-right font-mono text-sm font-bold ${styleInfo.textClass} focus:outline-none focus:ring-1 focus:ring-blue-500`}
+                        />
+                        <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">
+                          %
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Visual Progress Bar */}
+                  <div className="space-y-1.5">
+                    <div className={`w-full h-3 rounded-full ${styleInfo.trackClass} overflow-hidden p-0.5 border border-slate-800`}>
+                      <div
+                        className={`h-full rounded-full transition-all duration-300 bg-gradient-to-r ${styleInfo.gradientClass}`}
+                        style={{ width: `${currentProgress}%` }}
+                      />
+                    </div>
+                    <div className="flex justify-between text-[10px] text-slate-500 font-mono">
+                      <span className="text-rose-400 font-medium">0% (Not Yet)</span>
+                      <span className="text-amber-400 font-medium">31% - 70%</span>
+                      <span className="text-blue-400 font-medium">71% - 99%</span>
+                      <span className="text-emerald-400 font-medium">100% (Done)</span>
+                    </div>
+                  </div>
+
+                  {/* Range Slider & Quick Preset Buttons */}
+                  <div className="flex flex-col sm:flex-row items-center gap-3 pt-1">
+                    <input
+                      type="range"
+                      min="0"
+                      max="100"
+                      step="5"
+                      value={currentProgress}
+                      onChange={(e) => handleProgressConstructionChange(Number(e.target.value))}
+                      className="w-full h-1.5 bg-slate-800 rounded-lg appearance-none cursor-pointer accent-blue-500"
+                    />
+                    <div className="flex items-center gap-1 shrink-0">
+                      {[0, 25, 50, 75, 100].map((preset) => (
+                        <button
+                          key={preset}
+                          type="button"
+                          onClick={() => handleProgressConstructionChange(preset)}
+                          className={`px-2 py-1 rounded-lg text-[10px] font-bold transition border ${
+                            currentProgress === preset
+                              ? 'bg-blue-600 border-blue-400 text-white'
+                              : 'bg-slate-900 border-slate-800 text-slate-400 hover:bg-slate-800 hover:text-slate-200'
+                          }`}
+                        >
+                          {preset === 0 ? '0% NY' : preset === 100 ? '100% Done' : `${preset}%`}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              );
+            })()}
+
             <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
               <div>
                 <label className="text-[11px] font-semibold text-slate-300 block mb-1">
@@ -758,14 +889,12 @@ export const ProjectModal: FC<ProjectModalProps> = ({
                 </label>
                 <select
                   value={formData.civilWork || 'Progress'}
-                  onChange={(e) =>
-                    setFormData({ ...formData, civilWork: e.target.value as WorkStatus })
-                  }
+                  onChange={(e) => handleCivilWorkChange(e.target.value as WorkStatus)}
                   className="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-xs text-slate-200 focus:outline-none focus:border-blue-500"
                 >
-                  <option value="Done">Done</option>
-                  <option value="Progress">Progress</option>
-                  <option value="Not Yet">Not Yet</option>
+                  <option value="Done">Done (100%)</option>
+                  <option value="Progress">Progress (1-99%)</option>
+                  <option value="Not Yet">Not Yet (0%)</option>
                 </select>
               </div>
 
