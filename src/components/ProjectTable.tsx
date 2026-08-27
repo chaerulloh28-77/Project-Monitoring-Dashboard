@@ -1,4 +1,4 @@
-import { FC, useState, useMemo } from 'react';
+import React, { FC, useState, useMemo } from 'react';
 import {
   Search,
   Plus,
@@ -6,22 +6,26 @@ import {
   Edit,
   Eye,
   Download,
-  Filter,
   ArrowUpDown,
   ChevronLeft,
   ChevronRight,
+  ChevronDown,
+  ChevronUp,
   Package,
-  Layers,
   Copy,
   SlidersHorizontal,
-  CheckCircle2,
-  Clock,
   AlertTriangle,
-  FileSpreadsheet,
   Flame,
-  AlertCircle,
   Calendar,
-  TrendingUp
+  TrendingUp,
+  LayoutGrid,
+  List,
+  FileText,
+  Building2,
+  Ruler,
+  Maximize2,
+  Minimize2,
+  ExternalLink
 } from 'lucide-react';
 import { ProjectItem, FilterState } from '../types';
 import {
@@ -75,6 +79,34 @@ export const ProjectTable: FC<ProjectTableProps> = ({
   const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('asc');
   const [showAdvancedFilters, setShowAdvancedFilters] = useState(false);
 
+  // UI Display Controls: Table vs Card Grid view, and Expanded Rows Set
+  const [viewMode, setViewMode] = useState<'table' | 'cards'>('table');
+  const [expandedRowIds, setExpandedRowIds] = useState<Set<string>>(new Set());
+  const [isCompactDensity, setIsCompactDensity] = useState(true);
+
+  // Toggle single row expansion
+  const toggleRowExpansion = (id: string) => {
+    setExpandedRowIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) {
+        next.delete(id);
+      } else {
+        next.add(id);
+      }
+      return next;
+    });
+  };
+
+  // Expand or collapse all currently visible rows
+  const handleToggleExpandAll = () => {
+    if (expandedRowIds.size > 0) {
+      setExpandedRowIds(new Set());
+    } else {
+      const allCurrentIds = new Set(currentRecords.map((p) => p.id));
+      setExpandedRowIds(allCurrentIds);
+    }
+  };
+
   // Calculate priority counts for quick filter buttons
   const prioritySummary = useMemo(() => {
     let p1 = 0;
@@ -92,7 +124,7 @@ export const ProjectTable: FC<ProjectTableProps> = ({
   // Extract unique vendors for filtering
   const vendorList = useMemo(() => {
     const set = new Set<string>();
-    projects.forEach(p => {
+    projects.forEach((p) => {
       if (p.vendorName) set.add(p.vendorName);
     });
     return Array.from(set).sort();
@@ -211,28 +243,97 @@ export const ProjectTable: FC<ProjectTableProps> = ({
     }
   };
 
-  const isAllCurrentSelected = currentRecords.length > 0 && currentRecords.every(p => selectedIds.includes(p.id));
+  const isAllCurrentSelected =
+    currentRecords.length > 0 && currentRecords.every((p) => selectedIds.includes(p.id));
 
   return (
-    <div id="project-table-container" className="bg-slate-900/90 backdrop-blur-md rounded-2xl border border-slate-800 shadow-2xl p-5 space-y-4">
+    <div
+      id="project-table-container"
+      className="bg-slate-900/90 backdrop-blur-md rounded-2xl border border-slate-800 shadow-2xl p-4 sm:p-5 space-y-4"
+    >
       {/* Header & Controls Toolbar */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div>
-          <div className="flex items-center gap-2">
-            <h2 className="text-lg font-bold text-slate-100">
-              Project Monitoring Master Ledger
+          <div className="flex items-center gap-2 flex-wrap">
+            <h2 className="text-lg font-bold text-slate-100 flex items-center gap-2">
+              <span>Project Monitoring Master Ledger</span>
             </h2>
             <span className="px-2.5 py-0.5 rounded-full bg-blue-600/20 text-blue-400 border border-blue-500/30 text-xs font-semibold">
               {filteredProjects.length} filtered / {projects.length} total
             </span>
           </div>
           <p className="text-xs text-slate-400 mt-0.5">
-            Real-time interconnected CRUD operations for telecom network fiber & coax relocation.
+            Tampilan tabel terpadu satu layar tanpa scroll horizontal dengan sistem accordion detail & text tooltips.
           </p>
         </div>
 
-        {/* Action Buttons */}
+        {/* Action & View Mode Toolbar */}
         <div className="flex flex-wrap items-center gap-2">
+          {/* View Mode Switcher: Table vs Cards */}
+          <div className="flex items-center bg-slate-950 p-1 rounded-xl border border-slate-800">
+            <button
+              onClick={() => setViewMode('table')}
+              title="Tampilan Tabel Compact (Fit 1 Layar)"
+              className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition ${
+                viewMode === 'table'
+                  ? 'bg-blue-600 text-white shadow-sm'
+                  : 'text-slate-400 hover:text-slate-200'
+              }`}
+            >
+              <List className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Tabel Compact</span>
+            </button>
+            <button
+              onClick={() => setViewMode('cards')}
+              title="Tampilan Grid Card Responsif"
+              className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition ${
+                viewMode === 'cards'
+                  ? 'bg-blue-600 text-white shadow-sm'
+                  : 'text-slate-400 hover:text-slate-200'
+              }`}
+            >
+              <LayoutGrid className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Card Grid</span>
+            </button>
+          </div>
+
+          {/* Density & Expand All Toggles (Only in table mode) */}
+          {viewMode === 'table' && (
+            <>
+              <button
+                onClick={() => setIsCompactDensity(!isCompactDensity)}
+                title={isCompactDensity ? 'Ganti ke Jarak Standar' : 'Ganti ke Jarak Padat (Compact)'}
+                className={`flex items-center gap-1 px-2.5 py-2 rounded-xl border text-xs font-semibold transition ${
+                  isCompactDensity
+                    ? 'bg-slate-800 border-slate-700 text-blue-300'
+                    : 'bg-slate-900 border-slate-800 text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                <span className="text-[11px] font-mono font-bold">
+                  {isCompactDensity ? 'Density: Padat' : 'Density: Standar'}
+                </span>
+              </button>
+
+              <button
+                onClick={handleToggleExpandAll}
+                title={expandedRowIds.size > 0 ? 'Tutup Semua Detail Row' : 'Buka Semua Detail Row'}
+                className="flex items-center gap-1.5 px-2.5 py-2 rounded-xl bg-slate-800 border border-slate-700 hover:bg-slate-700 text-slate-300 text-xs font-semibold transition"
+              >
+                {expandedRowIds.size > 0 ? (
+                  <>
+                    <Minimize2 className="w-3.5 h-3.5 text-amber-400" />
+                    <span className="hidden sm:inline">Tutup Semua</span>
+                  </>
+                ) : (
+                  <>
+                    <Maximize2 className="w-3.5 h-3.5 text-indigo-400" />
+                    <span className="hidden sm:inline">Buka Semua</span>
+                  </>
+                )}
+              </button>
+            </>
+          )}
+
           {selectedIds.length > 0 && (
             <button
               id="btn-bulk-delete"
@@ -240,7 +341,7 @@ export const ProjectTable: FC<ProjectTableProps> = ({
               className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-semibold shadow-lg shadow-rose-950/40 transition"
             >
               <Trash2 className="w-3.5 h-3.5" />
-              <span>Delete ({selectedIds.length})</span>
+              <span>Hapus ({selectedIds.length})</span>
             </button>
           )}
 
@@ -254,7 +355,7 @@ export const ProjectTable: FC<ProjectTableProps> = ({
             }`}
           >
             <SlidersHorizontal className="w-3.5 h-3.5" />
-            <span>Filters</span>
+            <span>Filter</span>
           </button>
 
           <button
@@ -263,16 +364,16 @@ export const ProjectTable: FC<ProjectTableProps> = ({
             className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 border border-emerald-500/40 text-xs font-semibold transition"
           >
             <Download className="w-3.5 h-3.5" />
-            <span>Download / Export</span>
+            <span className="hidden sm:inline">Export</span>
           </button>
 
           <button
             id="btn-add-new-project"
             onClick={onAddNew}
-            className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white text-xs font-bold shadow-lg shadow-blue-600/30 transition transform active:scale-95"
+            className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white text-xs font-bold shadow-lg shadow-blue-600/30 transition transform active:scale-95"
           >
             <Plus className="w-4 h-4" />
-            <span>Input Project Baru</span>
+            <span>Input Proyek</span>
           </button>
         </div>
       </div>
@@ -345,14 +446,14 @@ export const ProjectTable: FC<ProjectTableProps> = ({
       </div>
 
       {/* Search and Quick Filters Bar */}
-      <div className="grid grid-cols-1 md:grid-cols-12 gap-3">
-        {/* Search input */}
+      <div className="grid grid-cols-1 md:grid-cols-12 gap-2.5">
+        {/* Search input with clean tooltip hint */}
         <div className="md:col-span-4 relative">
           <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
           <input
             id="input-table-search"
             type="text"
-            placeholder="Cari Project ID, Definition, Nama Vendor, Lokasi, atau Remarks..."
+            placeholder="Cari Project ID, Deskripsi, Vendor, Remarks..."
             value={filters.search}
             onChange={(e) => onFilterChange('search', e.target.value)}
             className="w-full pl-10 pr-4 py-2 bg-slate-950/70 border border-slate-700 rounded-xl text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition"
@@ -411,7 +512,7 @@ export const ProjectTable: FC<ProjectTableProps> = ({
             onChange={(e) => onFilterChange('projectStatus', e.target.value)}
             className="w-full px-3 py-2 bg-slate-950/70 border border-slate-700 rounded-xl text-xs text-slate-200 focus:outline-none focus:border-blue-500"
           >
-            <option value="">All Project Status</option>
+            <option value="">All Status Proyek</option>
             <option value="Open">Open</option>
             <option value="Closed">Closed</option>
           </select>
@@ -420,7 +521,7 @@ export const ProjectTable: FC<ProjectTableProps> = ({
 
       {/* Advanced Filter Collapsible Bar */}
       {showAdvancedFilters && (
-        <div className="p-4 bg-slate-950/80 rounded-xl border border-slate-800 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3 animate-in fade-in duration-200">
+        <div className="p-3.5 bg-slate-950/80 rounded-xl border border-slate-800 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3 animate-in fade-in duration-200">
           <div>
             <label className="text-[11px] font-medium text-slate-400 block mb-1">CO Activity</label>
             <select
@@ -461,8 +562,10 @@ export const ProjectTable: FC<ProjectTableProps> = ({
               className="w-full px-2.5 py-1.5 bg-slate-900 border border-slate-700 rounded-lg text-xs text-slate-200 focus:outline-none focus:border-blue-500"
             >
               <option value="">All Vendors</option>
-              {vendorList.map(v => (
-                <option key={v} value={v}>{v}</option>
+              {vendorList.map((v) => (
+                <option key={v} value={v}>
+                  {v}
+                </option>
               ))}
             </select>
           </div>
@@ -473,400 +576,745 @@ export const ProjectTable: FC<ProjectTableProps> = ({
               onClick={onResetFilters}
               className="w-full py-1.5 px-3 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold transition border border-slate-700"
             >
-              Reset All Filters
+              Reset Semua Filter
             </button>
           </div>
         </div>
       )}
 
-      {/* Main Table */}
-      <div className="overflow-x-auto rounded-xl border border-slate-800">
-        <table className="w-full text-left text-xs text-slate-300">
-          <thead className="bg-slate-950/90 text-slate-400 uppercase tracking-wider font-semibold border-b border-slate-800">
-            <tr>
-              <th className="p-3 w-10 text-center">
-                <input
-                  type="checkbox"
-                  checked={isAllCurrentSelected}
-                  onChange={() => {
-                    const pageIds = currentRecords.map(p => p.id);
-                    onSelectAll(pageIds);
-                  }}
-                  className="rounded bg-slate-900 border-slate-700 text-blue-600 focus:ring-0 cursor-pointer"
-                />
-              </th>
-              <th className="p-3 text-center cursor-pointer hover:text-slate-200 min-w-[95px]" onClick={() => handleSort('priority')}>
-                <div className="flex items-center justify-center gap-1">
-                  <span>Priority</span>
-                  <ArrowUpDown className="w-3 h-3" />
-                </div>
-              </th>
-              <th className="p-3 cursor-pointer hover:text-slate-200" onClick={() => handleSort('projectDefinition')}>
-                <div className="flex items-center gap-1">
-                  <span>Project Def & Area</span>
-                  <ArrowUpDown className="w-3 h-3" />
-                </div>
-              </th>
-              <th className="p-3 cursor-pointer hover:text-slate-200" onClick={() => handleSort('projectDescription')}>
-                <div className="flex items-center gap-1">
-                  <span>Deskripsi Pekerjaan</span>
-                  <ArrowUpDown className="w-3 h-3" />
-                </div>
-              </th>
-              <th className="p-3 text-center cursor-pointer hover:text-slate-200 min-w-[125px]" onClick={() => handleSort('terminationDate')}>
-                <div className="flex items-center justify-center gap-1">
-                  <Calendar className="w-3.5 h-3.5 text-indigo-400" />
-                  <span>Dateline Pemutusan</span>
-                  <ArrowUpDown className="w-3 h-3" />
-                </div>
-              </th>
-              <th className="p-3 cursor-pointer hover:text-slate-200" onClick={() => handleSort('vendorName')}>
-                <div className="flex items-center gap-1">
-                  <span>Vendor Partner</span>
-                  <ArrowUpDown className="w-3 h-3" />
-                </div>
-              </th>
-              <th className="p-3 text-left cursor-pointer hover:text-slate-200">
-                <div className="flex items-center gap-1">
-                  <span>Panjang & Kabel</span>
-                </div>
-              </th>
-              <th className="p-3 text-center cursor-pointer hover:text-slate-200" onClick={() => handleSort('sap')}>
-                <div className="flex items-center justify-center gap-1">
-                  <span>SAP</span>
-                  <ArrowUpDown className="w-3 h-3" />
-                </div>
-              </th>
-              <th className="p-3 text-center cursor-pointer hover:text-slate-200 min-w-[155px]" onClick={() => handleSort('progressConstruction')}>
-                <div className="flex items-center justify-center gap-1">
-                  <TrendingUp className="w-3.5 h-3.5 text-amber-400" />
-                  <span>Progress Construction</span>
-                  <ArrowUpDown className="w-3 h-3" />
-                </div>
-              </th>
-              <th className="p-3 text-center cursor-pointer hover:text-slate-200" onClick={() => handleSort('coActivity')}>
-                <div className="flex items-center justify-center gap-1">
-                  <span>CO Activity</span>
-                  <ArrowUpDown className="w-3 h-3" />
-                </div>
-              </th>
-              <th className="p-3 text-center cursor-pointer hover:text-slate-200" onClick={() => handleSort('phaseCompletedFO')}>
-                <div className="flex items-center justify-center gap-1">
-                  <span>Phase FO</span>
-                  <ArrowUpDown className="w-3 h-3" />
-                </div>
-              </th>
-              <th className="p-3 text-center cursor-pointer hover:text-slate-200" onClick={() => handleSort('projectStatus')}>
-                <div className="flex items-center justify-center gap-1">
-                  <span>Status</span>
-                  <ArrowUpDown className="w-3 h-3" />
-                </div>
-              </th>
-              <th className="p-3 text-right">Aksi CRUD</th>
-            </tr>
-          </thead>
-
-          <tbody className="divide-y divide-slate-800/60 bg-slate-900/40">
-            {currentRecords.length === 0 ? (
+      {/* ========================================================================= */}
+      {/* MODE 1: COMPACT TABLE (FIT 100% SCREEN - ZERO HORIZONTAL SCROLL)           */}
+      {/* ========================================================================= */}
+      {viewMode === 'table' && (
+        <div className="rounded-xl border border-slate-800 overflow-hidden bg-slate-950/40">
+          <table className="w-full table-fixed text-left text-xs text-slate-300">
+            <thead className="bg-slate-950/90 text-slate-400 uppercase tracking-wider font-semibold border-b border-slate-800 text-[11px]">
               <tr>
-                <td colSpan={13} className="p-8 text-center text-slate-500">
-                  <div className="flex flex-col items-center justify-center gap-2">
-                    <AlertTriangle className="w-8 h-8 text-amber-500/60" />
-                    <span className="text-sm font-medium">Tidak ada project yang sesuai dengan filter.</span>
-                    <button
-                      onClick={onResetFilters}
-                      className="mt-1 px-3 py-1 bg-slate-800 hover:bg-slate-700 text-xs rounded-lg text-slate-300 font-semibold"
-                    >
-                      Reset Filter
-                    </button>
+                {/* 1. Checkbox & Expand Toggle (w-12) */}
+                <th className="py-2.5 px-2 w-12 text-center">
+                  <div className="flex items-center justify-center gap-1">
+                    <input
+                      type="checkbox"
+                      checked={isAllCurrentSelected}
+                      onChange={() => {
+                        const pageIds = currentRecords.map((p) => p.id);
+                        onSelectAll(pageIds);
+                      }}
+                      className="rounded bg-slate-900 border-slate-700 text-blue-600 focus:ring-0 cursor-pointer"
+                    />
                   </div>
-                </td>
+                </th>
+
+                {/* 2. Priority & Dateline (w-24 / 96px) */}
+                <th
+                  className="py-2.5 px-2 w-24 text-center cursor-pointer hover:text-slate-200"
+                  onClick={() => handleSort('priority')}
+                >
+                  <div className="flex items-center justify-center gap-1">
+                    <span>Priority</span>
+                    <ArrowUpDown className="w-3 h-3" />
+                  </div>
+                </th>
+
+                {/* 3. Project Definition & Area (w-36 / 144px) */}
+                <th
+                  className="py-2.5 px-2 w-36 cursor-pointer hover:text-slate-200"
+                  onClick={() => handleSort('projectDefinition')}
+                >
+                  <div className="flex items-center gap-1">
+                    <span>Project Def</span>
+                    <ArrowUpDown className="w-3 h-3" />
+                  </div>
+                </th>
+
+                {/* 4. Vendor Partner (w-48 / 192px) with Text Truncation */}
+                <th
+                  className="py-2.5 px-2 w-48 cursor-pointer hover:text-slate-200"
+                  onClick={() => handleSort('vendorName')}
+                >
+                  <div className="flex items-center gap-1">
+                    <span>Vendor Partner</span>
+                    <ArrowUpDown className="w-3 h-3" />
+                  </div>
+                </th>
+
+                {/* 5. Progress Construction (%) Bar (w-52 / 208px) */}
+                <th
+                  className="py-2.5 px-2 w-52 text-center cursor-pointer hover:text-slate-200"
+                  onClick={() => handleSort('progressConstruction')}
+                >
+                  <div className="flex items-center justify-center gap-1">
+                    <TrendingUp className="w-3 h-3 text-amber-400" />
+                    <span>Progress Constr.</span>
+                    <ArrowUpDown className="w-3 h-3" />
+                  </div>
+                </th>
+
+                {/* 6. SAP & PO Status (w-24 / 96px) */}
+                <th
+                  className="py-2.5 px-2 w-24 text-center cursor-pointer hover:text-slate-200"
+                  onClick={() => handleSort('sap')}
+                >
+                  <div className="flex items-center justify-center gap-1">
+                    <span>SAP / PO</span>
+                    <ArrowUpDown className="w-3 h-3" />
+                  </div>
+                </th>
+
+                {/* 7. Status Proyek (w-20 / 80px) */}
+                <th
+                  className="py-2.5 px-2 w-20 text-center cursor-pointer hover:text-slate-200"
+                  onClick={() => handleSort('projectStatus')}
+                >
+                  <div className="flex items-center justify-center gap-1">
+                    <span>Status</span>
+                    <ArrowUpDown className="w-3 h-3" />
+                  </div>
+                </th>
+
+                {/* 8. CRUD Actions (w-28 / 112px) */}
+                <th className="py-2.5 px-2 w-28 text-right">
+                  <span>Aksi</span>
+                </th>
               </tr>
-            ) : (
-              currentRecords.map((p) => {
-                const isSelected = selectedIds.includes(p.id);
-                const priorityInfo = calculateProjectPriority(p);
-                const datelineInfo = getProjectDatelineInfo(p);
+            </thead>
 
-                return (
-                  <tr
-                    key={p.id}
-                    className={`hover:bg-slate-800/40 transition duration-150 ${
-                      isSelected ? 'bg-blue-950/20' : ''
-                    }`}
-                  >
-                    {/* Checkbox */}
-                    <td className="p-3 text-center">
-                      <input
-                        type="checkbox"
-                        checked={isSelected}
-                        onChange={() => onToggleSelect(p.id)}
-                        className="rounded bg-slate-900 border-slate-700 text-blue-600 focus:ring-0 cursor-pointer"
-                      />
-                    </td>
-
-                    {/* Priority Indicator (P1=Red, P2=Yellow, P3=Green) */}
-                    <td className="p-3 text-center">
-                      <div className="inline-flex flex-col items-center">
-                        <span
-                          title={`Prioritas ${priorityInfo.level}: ${priorityInfo.reason}`}
-                          className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-extrabold transition-all duration-150 ${priorityInfo.badgeClass}`}
-                        >
-                          <span className={`w-2 h-2 rounded-full ${priorityInfo.dotClass} ${priorityInfo.level === 'P1' ? 'animate-pulse' : ''}`} />
-                          <span>{priorityInfo.level}</span>
-                        </span>
-                        <span
-                          className="text-[9px] text-slate-400 mt-0.5 truncate max-w-[85px] leading-tight"
-                          title={priorityInfo.reason}
-                        >
-                          {priorityInfo.reason}
-                        </span>
-                      </div>
-                    </td>
-
-                    {/* Project Def & Area */}
-                    <td className="p-3">
-                      <div className="font-mono font-bold text-blue-400 flex items-center gap-1.5">
-                        <span>{p.projectDefinition}</span>
-                        <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-400 border border-slate-700">
-                          {p.years}
-                        </span>
-                      </div>
-                      <div className="text-[11px] text-slate-400 flex items-center gap-1 mt-0.5">
-                        <span className="font-semibold text-slate-300">{p.area}</span>
-                        {p.months && <span>• {p.months}</span>}
-                      </div>
-                    </td>
-
-                    {/* Description & Remarks */}
-                    <td className="p-3 max-w-xs">
-                      <div className="font-medium text-slate-200 truncate" title={p.projectDescription}>
-                        {p.projectDescription}
-                      </div>
-                      {p.updateRemarks && (
-                        <div className="text-[10px] text-slate-400 truncate mt-0.5 italic" title={p.updateRemarks}>
-                          Remarks: {p.updateRemarks}
-                        </div>
-                      )}
-                    </td>
-
-                    {/* Dateline / Tanggal Pemutusan */}
-                    <td className="p-3 text-center min-w-[120px]">
-                      <div className="inline-flex flex-col items-center gap-1">
-                        <div className="flex items-center gap-1.5 font-mono text-xs font-bold text-slate-100">
-                          <Calendar className={`w-3.5 h-3.5 ${datelineInfo.iconColor}`} />
-                          <span>{datelineInfo.dateString}</span>
-                        </div>
-                        <span
-                          title={datelineInfo.fullDateString}
-                          className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold ${datelineInfo.badgeClass}`}
-                        >
-                          {datelineInfo.statusLabel}
-                        </span>
-                      </div>
-                    </td>
-
-                    {/* Vendor Name */}
-                    <td className="p-3 max-w-[180px]">
-                      <div className="font-semibold text-slate-300 truncate" title={p.vendorName}>
-                        {p.vendorName || '-'}
-                      </div>
-                      <div className="text-[10px] text-purple-400 flex items-center gap-1">
-                        <span>{p.coType}</span>
-                        {p.material?.nomorMR && <span>(MR: {p.material.nomorMR})</span>}
-                      </div>
-                    </td>
-
-                    {/* Panjang Relokasi & Kabel FO/Coax */}
-                    <td className="p-3 min-w-[140px]">
-                      {(() => {
-                        const panjang = getPanjangRelokasi(p);
-                        const fo = getKebutuhanKabelFO(p);
-                        const coax = getKebutuhanKabelCoax(p);
-                        return (
-                          <div className="space-y-0.5">
-                            <div className="flex items-center gap-1 font-mono font-bold text-slate-200">
-                              <span className="text-indigo-400">{formatCableLength(panjang)}</span>
-                            </div>
-                            <div className="flex items-center gap-1 text-[10px] font-mono">
-                              {fo > 0 && (
-                                <span className="px-1.5 py-0.2 rounded bg-blue-950/80 text-blue-300 border border-blue-800/60">
-                                  FO: {formatCableLength(fo)}
-                                </span>
-                              )}
-                              {coax > 0 && (
-                                <span className="px-1.5 py-0.2 rounded bg-purple-950/80 text-purple-300 border border-purple-800/60">
-                                  Coax: {formatCableLength(coax)}
-                                </span>
-                              )}
-                              {fo === 0 && coax === 0 && (
-                                <span className="text-slate-500 italic">Belum diinput</span>
-                              )}
-                            </div>
-                          </div>
-                        );
-                      })()}
-                    </td>
-
-                    {/* SAP Status */}
-                    <td className="p-3 text-center">
-                      <span
-                        className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                          p.sap === 'UP'
-                            ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
-                            : 'bg-amber-500/20 text-amber-300 border border-amber-500/40'
-                        }`}
+            <tbody className="divide-y divide-slate-800/60 bg-slate-900/40">
+              {currentRecords.length === 0 ? (
+                <tr>
+                  <td colSpan={8} className="p-8 text-center text-slate-500">
+                    <div className="flex flex-col items-center justify-center gap-2">
+                      <AlertTriangle className="w-8 h-8 text-amber-500/60" />
+                      <span className="text-sm font-medium">Tidak ada project yang sesuai dengan filter.</span>
+                      <button
+                        onClick={onResetFilters}
+                        className="mt-1 px-3 py-1 bg-slate-800 hover:bg-slate-700 text-xs rounded-lg text-slate-300 font-semibold"
                       >
-                        {p.sap === 'UP' ? 'UP' : 'NY'}
-                      </span>
-                    </td>
+                        Reset Filter
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              ) : (
+                currentRecords.map((p) => {
+                  const isSelected = selectedIds.includes(p.id);
+                  const isExpanded = expandedRowIds.has(p.id);
+                  const priorityInfo = calculateProjectPriority(p);
+                  const datelineInfo = getProjectDatelineInfo(p);
+                  const progress = getProgressConstruction(p);
+                  const styleInfo = getProgressColorStyles(progress);
+                  const panjang = getPanjangRelokasi(p);
+                  const fo = getKebutuhanKabelFO(p);
+                  const coax = getKebutuhanKabelCoax(p);
 
-                    {/* Progress Construction (%) & Civil Work */}
-                    <td className="p-3 min-w-[155px]">
-                      {(() => {
-                        const progress = getProgressConstruction(p);
-                        const styleInfo = getProgressColorStyles(progress);
-                        return (
-                          <div className="space-y-1.5 min-w-[140px]">
+                  // Density padding classes
+                  const cellPadding = isCompactDensity ? 'py-1.5 px-2' : 'py-2.5 px-2.5';
+
+                  return (
+                    <React.Fragment key={p.id}>
+                      {/* PRIMARY COMPACT ROW */}
+                      <tr
+                        className={`hover:bg-slate-800/50 transition-colors duration-150 cursor-pointer ${
+                          isSelected ? 'bg-blue-950/25' : ''
+                        } ${isExpanded ? 'bg-slate-850/60 border-l-2 border-l-blue-500' : ''}`}
+                        onClick={(e) => {
+                          // Prevent toggling row if user clicked directly on an input or button
+                          const target = e.target as HTMLElement;
+                          if (target.closest('button') || target.closest('input') || target.closest('a')) {
+                            return;
+                          }
+                          toggleRowExpansion(p.id);
+                        }}
+                      >
+                        {/* 1. Selection Checkbox & Accordion Toggle Icon */}
+                        <td className={`${cellPadding} text-center`}>
+                          <div className="flex items-center justify-center gap-1.5">
+                            <input
+                              type="checkbox"
+                              checked={isSelected}
+                              onChange={(e) => {
+                                e.stopPropagation();
+                                onToggleSelect(p.id);
+                              }}
+                              className="rounded bg-slate-900 border-slate-700 text-blue-600 focus:ring-0 cursor-pointer"
+                            />
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                toggleRowExpansion(p.id);
+                              }}
+                              title={isExpanded ? 'Tutup Detail Akordion' : 'Buka Detail Akordion'}
+                              className="text-slate-400 hover:text-blue-400 transition p-0.5"
+                            >
+                              {isExpanded ? (
+                                <ChevronUp className="w-3.5 h-3.5 text-blue-400" />
+                              ) : (
+                                <ChevronDown className="w-3.5 h-3.5" />
+                              )}
+                            </button>
+                          </div>
+                        </td>
+
+                        {/* 2. Priority & Dateline Status Pill */}
+                        <td className={`${cellPadding} text-center`}>
+                          <div className="flex flex-col items-center gap-0.5">
+                            <span
+                              title={`Prioritas ${priorityInfo.level}: ${priorityInfo.reason} | Dateline: ${datelineInfo.dateString} (${datelineInfo.statusLabel})`}
+                              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-black transition-all ${priorityInfo.badgeClass}`}
+                            >
+                              <span
+                                className={`w-1.5 h-1.5 rounded-full ${priorityInfo.dotClass} ${
+                                  priorityInfo.level === 'P1' ? 'animate-pulse' : ''
+                                }`}
+                              />
+                              <span>{priorityInfo.level}</span>
+                            </span>
+                            <span
+                              className="text-[9px] font-mono font-bold truncate max-w-[85px] text-slate-300"
+                              title={`Dateline: ${datelineInfo.dateString} - ${datelineInfo.statusLabel}`}
+                            >
+                              {datelineInfo.dateString}
+                            </span>
+                          </div>
+                        </td>
+
+                        {/* 3. Project Definition & Area */}
+                        <td className={`${cellPadding} overflow-hidden`}>
+                          <div className="flex items-center gap-1 truncate">
+                            <span
+                              className="font-mono font-bold text-blue-400 hover:underline truncate cursor-pointer text-xs"
+                              title={`${p.projectDefinition} - Klik baris untuk detail`}
+                            >
+                              {p.projectDefinition}
+                            </span>
+                          </div>
+                          <div className="flex items-center gap-1 text-[10px] text-slate-400 truncate mt-0.5">
+                            <span className="font-semibold text-slate-300">{p.area}</span>
+                            <span>•</span>
+                            <span className="text-slate-500 font-mono">{p.years}</span>
+                            {p.months && <span className="text-slate-500 truncate">• {p.months}</span>}
+                          </div>
+                        </td>
+
+                        {/* 4. Vendor Partner (Truncated with Tooltip) */}
+                        <td className={`${cellPadding} overflow-hidden`}>
+                          <div
+                            className="font-semibold text-slate-200 truncate whitespace-nowrap overflow-hidden text-ellipsis text-xs"
+                            title={`Vendor: ${p.vendorName || '-'} | CO Type: ${p.coType}`}
+                          >
+                            {p.vendorName || '-'}
+                          </div>
+                          <div
+                            className="text-[10px] text-purple-400 flex items-center gap-1 truncate mt-0.5"
+                            title={`CO Type: ${p.coType} ${p.material?.nomorMR ? '| MR: ' + p.material.nomorMR : ''}`}
+                          >
+                            <span className="truncate">{p.coType}</span>
+                            {p.material?.nomorMR && (
+                              <span className="text-slate-500 font-mono text-[9px] truncate">
+                                (MR: {p.material.nomorMR})
+                              </span>
+                            )}
+                          </div>
+                        </td>
+
+                        {/* 5. Progress Construction (%) Bar */}
+                        <td className={`${cellPadding} overflow-hidden`}>
+                          <div className="space-y-1">
                             <div className="flex items-center justify-between gap-1">
-                              <span className={`font-mono text-xs font-bold ${styleInfo.textClass}`}>
+                              <span className={`font-mono text-[11px] font-bold ${styleInfo.textClass}`}>
                                 {progress}%
                               </span>
-                              <span className={`px-1.5 py-0.2 rounded text-[10px] font-bold ${styleInfo.badgeClass}`}>
+                              <span
+                                className={`px-1 py-0.2 rounded text-[9px] font-bold truncate max-w-[70px] ${styleInfo.badgeClass}`}
+                                title={`Civil Work: ${p.civilWork || 'Not Yet'}`}
+                              >
                                 {p.civilWork || (progress === 100 ? 'Done' : progress > 0 ? 'Progress' : 'Not Yet')}
                               </span>
                             </div>
-                            <div className={`w-full h-2 rounded-full ${styleInfo.trackClass} overflow-hidden p-0.5 border border-slate-800`}>
+                            <div
+                              className={`w-full h-1.5 rounded-full ${styleInfo.trackClass} overflow-hidden p-0.2 border border-slate-800`}
+                              title={`Progress Construction: ${progress}%`}
+                            >
                               <div
                                 className={`h-full rounded-full transition-all duration-300 bg-gradient-to-r ${styleInfo.gradientClass}`}
                                 style={{ width: `${progress}%` }}
                               />
                             </div>
-                            <div className="flex justify-between items-center text-[9px] text-slate-500 font-mono">
-                              <span className="truncate">PO: {p.poStatus || 'N/A'}</span>
-                              <span className="font-semibold text-slate-400">
-                                {progress === 100 ? '100% Done' : progress > 0 ? 'On Progress' : '0% NY'}
-                              </span>
-                            </div>
                           </div>
-                        );
-                      })()}
-                    </td>
+                        </td>
 
-                    {/* CO Activity */}
-                    <td className="p-3 text-center">
-                      <span
-                        className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-semibold ${
-                          p.coActivity === 'Done'
-                            ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/30'
-                            : p.coActivity === 'On Going'
-                            ? 'bg-amber-500/10 text-amber-400 border border-amber-500/30'
-                            : 'bg-rose-500/10 text-rose-400 border border-rose-500/30'
-                        }`}
-                      >
-                        {p.coActivity === 'Done' ? (
-                          <CheckCircle2 className="w-3 h-3" />
-                        ) : p.coActivity === 'On Going' ? (
-                          <Clock className="w-3 h-3" />
-                        ) : (
-                          <AlertTriangle className="w-3 h-3" />
-                        )}
-                        <span>{p.coActivity}</span>
-                      </span>
-                    </td>
+                        {/* 6. SAP & PO Status */}
+                        <td className={`${cellPadding} text-center overflow-hidden`}>
+                          <div className="flex flex-col items-center gap-0.5">
+                            <span
+                              className={`inline-flex items-center px-1.5 py-0.2 rounded text-[9px] font-bold ${
+                                p.sap === 'UP'
+                                  ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
+                                  : 'bg-amber-500/20 text-amber-300 border border-amber-500/40'
+                              }`}
+                              title={`SAP Status: ${p.sap}`}
+                            >
+                              {p.sap === 'UP' ? 'UP' : 'NY'}
+                            </span>
+                            <span
+                              className={`text-[9px] font-mono truncate max-w-[70px] ${
+                                p.poStatus === 'RELEASED' ? 'text-blue-300' : 'text-slate-500'
+                              }`}
+                              title={`PO Status: ${p.poStatus || 'N/A'}`}
+                            >
+                              PO: {p.poStatus || 'N/A'}
+                            </span>
+                          </div>
+                        </td>
 
-                    {/* Phase Completed FO */}
-                    <td className="p-3 text-center">
-                      <div className="font-mono text-slate-200">
-                        <span className="font-bold text-emerald-400">{p.phaseCompletedFO || 0}</span>
-                        <span className="text-slate-500 text-[10px]"> / {p.planPhaseFO || 0}</span>
+                        {/* 7. Status Proyek */}
+                        <td className={`${cellPadding} text-center`}>
+                          <span
+                            className={`inline-flex items-center px-1.5 py-0.2 rounded-full text-[9px] font-bold ${
+                              p.projectStatus === 'Closed'
+                                ? 'bg-cyan-500/20 text-cyan-300 border border-cyan-500/40'
+                                : 'bg-blue-500/20 text-blue-300 border border-blue-500/40'
+                            }`}
+                          >
+                            {p.projectStatus}
+                          </span>
+                        </td>
+
+                        {/* 8. CRUD Actions */}
+                        <td className={`${cellPadding} text-right`}>
+                          <div className="flex items-center justify-end gap-1">
+                            <button
+                              id={`btn-view-${p.id}`}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                onViewDetail(p);
+                              }}
+                              title="Lihat Detail Lengkap (Modal)"
+                              className="p-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 transition"
+                            >
+                              <Eye className="w-3.5 h-3.5" />
+                            </button>
+
+                            <button
+                              id={`btn-material-${p.id}`}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                onOpenMaterialModal(p);
+                              }}
+                              title="Kelola Material & Kabel"
+                              className="p-1 rounded-lg bg-purple-500/20 hover:bg-purple-500/30 text-purple-300 transition border border-purple-500/30"
+                            >
+                              <Package className="w-3.5 h-3.5" />
+                            </button>
+
+                            <button
+                              id={`btn-edit-${p.id}`}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                onEdit(p);
+                              }}
+                              title="Edit Project"
+                              className="p-1 rounded-lg bg-blue-500/20 hover:bg-blue-500/30 text-blue-300 transition border border-blue-500/30"
+                            >
+                              <Edit className="w-3.5 h-3.5" />
+                            </button>
+
+                            <button
+                              id={`btn-duplicate-${p.id}`}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                onDuplicate(p);
+                              }}
+                              title="Duplikasi Project"
+                              className="p-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 transition hidden sm:inline-flex"
+                            >
+                              <Copy className="w-3.5 h-3.5" />
+                            </button>
+
+                            <button
+                              id={`btn-delete-${p.id}`}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                onDelete(p.id);
+                              }}
+                              title="Hapus Project"
+                              className="p-1 rounded-lg bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 transition border border-rose-500/30"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+
+                      {/* EXPANDABLE ACCORDION ROW (DETAIL DRAWER) */}
+                      {isExpanded && (
+                        <tr className="bg-slate-950/95 border-y border-blue-500/30 animate-in fade-in duration-200">
+                          <td colSpan={8} className="p-4">
+                            <div className="space-y-3.5 text-xs">
+                              {/* Top Bar: Title & Quick Badges */}
+                              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2.5 border-b border-slate-800">
+                                <div className="flex items-center gap-2 flex-wrap">
+                                  <span className="font-mono font-bold text-sm text-blue-300">
+                                    {p.projectDefinition}
+                                  </span>
+                                  <span className="px-2 py-0.5 rounded bg-slate-800 text-slate-300 font-semibold text-[11px]">
+                                    Area: {p.area} ({p.years})
+                                  </span>
+                                  <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${priorityInfo.badgeClass}`}>
+                                    Prioritas {priorityInfo.level} ({priorityInfo.reason})
+                                  </span>
+                                  <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${datelineInfo.badgeClass}`}>
+                                    Dateline: {datelineInfo.dateString} ({datelineInfo.statusLabel})
+                                  </span>
+                                </div>
+
+                                <div className="flex items-center gap-2">
+                                  <button
+                                    onClick={() => onViewDetail(p)}
+                                    className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold transition shadow"
+                                  >
+                                    <ExternalLink className="w-3.5 h-3.5" />
+                                    <span>Buka Modal Lengkap</span>
+                                  </button>
+                                </div>
+                              </div>
+
+                              {/* 3-Column Detail Grid */}
+                              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                                {/* Card 1: Deskripsi & Remarks */}
+                                <div className="p-3 rounded-xl bg-slate-900/80 border border-slate-800 space-y-2">
+                                  <div className="flex items-center gap-1.5 text-slate-300 font-bold text-xs">
+                                    <FileText className="w-3.5 h-3.5 text-blue-400" />
+                                    <span>Deskripsi & Catatan Lapangan</span>
+                                  </div>
+                                  <div className="bg-slate-950 p-2.5 rounded-lg border border-slate-800/80">
+                                    <p className="text-slate-200 leading-relaxed text-xs">
+                                      {p.projectDescription || <span className="italic text-slate-500">Tidak ada deskripsi.</span>}
+                                    </p>
+                                  </div>
+                                  {p.updateRemarks && (
+                                    <div className="text-[11px] text-amber-300/90 bg-amber-950/30 p-2 rounded-lg border border-amber-800/40">
+                                      <strong>Remarks:</strong> {p.updateRemarks}
+                                    </div>
+                                  )}
+                                  <div className="flex justify-between items-center text-[11px] text-slate-400 pt-1">
+                                    <span>Network Activity:</span>
+                                    <span className="font-semibold text-slate-200">{p.networkActivityStatus || '-'}</span>
+                                  </div>
+                                </div>
+
+                                {/* Card 2: Material & Panjang Relokasi */}
+                                <div className="p-3 rounded-xl bg-slate-900/80 border border-slate-800 space-y-2">
+                                  <div className="flex items-center justify-between">
+                                    <div className="flex items-center gap-1.5 text-slate-300 font-bold text-xs">
+                                      <Ruler className="w-3.5 h-3.5 text-purple-400" />
+                                      <span>Spesifikasi Material & Kabel</span>
+                                    </div>
+                                    <button
+                                      onClick={() => onOpenMaterialModal(p)}
+                                      className="text-[10px] text-purple-300 hover:underline flex items-center gap-0.5"
+                                    >
+                                      <Package className="w-3 h-3" />
+                                      <span>Edit Material</span>
+                                    </button>
+                                  </div>
+
+                                  <div className="space-y-1.5 font-mono text-[11px]">
+                                    <div className="flex justify-between py-1 border-b border-slate-800">
+                                      <span className="text-slate-400 font-sans">Panjang Relokasi:</span>
+                                      <span className="font-bold text-indigo-300">{formatCableLength(panjang)}</span>
+                                    </div>
+                                    <div className="flex justify-between py-1 border-b border-slate-800">
+                                      <span className="text-slate-400 font-sans">Kabel Fiber Optic (FO):</span>
+                                      <span className="font-bold text-blue-300">{formatCableLength(fo)}</span>
+                                    </div>
+                                    <div className="flex justify-between py-1 border-b border-slate-800">
+                                      <span className="text-slate-400 font-sans">Kabel Coaxial:</span>
+                                      <span className="font-bold text-purple-300">{formatCableLength(coax)}</span>
+                                    </div>
+                                    <div className="flex justify-between pt-0.5">
+                                      <span className="text-slate-400 font-sans">Nomor Material Request:</span>
+                                      <span className="text-slate-200">{p.material?.nomorMR || '-'}</span>
+                                    </div>
+                                  </div>
+                                </div>
+
+                                {/* Card 3: Progres Lapangan, SAP & PO */}
+                                <div className="p-3 rounded-xl bg-slate-900/80 border border-slate-800 space-y-2">
+                                  <div className="flex items-center gap-1.5 text-slate-300 font-bold text-xs">
+                                    <Building2 className="w-3.5 h-3.5 text-emerald-400" />
+                                    <span>Status Lapangan & SAP</span>
+                                  </div>
+
+                                  <div className="space-y-1.5 text-[11px]">
+                                    <div className="flex justify-between py-1 border-b border-slate-800">
+                                      <span className="text-slate-400">Civil Work:</span>
+                                      <span className="font-semibold text-slate-200">{p.civilWork || 'Not Yet'}</span>
+                                    </div>
+                                    <div className="flex justify-between py-1 border-b border-slate-800">
+                                      <span className="text-slate-400">Cable Pull:</span>
+                                      <span className="font-semibold text-slate-200">{p.cablePull || 'Not Yet'}</span>
+                                    </div>
+                                    <div className="flex justify-between py-1 border-b border-slate-800">
+                                      <span className="text-slate-400">CO Activity:</span>
+                                      <span className="font-semibold text-slate-200">{p.coActivity || 'Not Yet'}</span>
+                                    </div>
+                                    <div className="flex justify-between items-center pt-0.5">
+                                      <span className="text-slate-400">Phase FO:</span>
+                                      <span className="font-mono text-emerald-300 font-bold">
+                                        {p.phaseCompletedFO || 0} / {p.planPhaseFO || 0} Phase
+                                      </span>
+                                    </div>
+                                  </div>
+                                </div>
+                              </div>
+                            </div>
+                          </td>
+                        </tr>
+                      )}
+                    </React.Fragment>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {/* ========================================================================= */}
+      {/* MODE 2: RESPONSIVE CARD / GRID VIEW (TABLET & MOBILE OPTIMIZED)            */}
+      {/* ========================================================================= */}
+      {viewMode === 'cards' && (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
+          {currentRecords.length === 0 ? (
+            <div className="col-span-full p-8 text-center text-slate-500 bg-slate-950/40 rounded-xl border border-slate-800">
+              <AlertTriangle className="w-8 h-8 text-amber-500/60 mx-auto mb-2" />
+              <p className="text-sm font-medium">Tidak ada project yang sesuai dengan filter.</p>
+              <button
+                onClick={onResetFilters}
+                className="mt-2 px-3 py-1 bg-slate-800 hover:bg-slate-700 text-xs rounded-lg text-slate-300 font-semibold"
+              >
+                Reset Filter
+              </button>
+            </div>
+          ) : (
+            currentRecords.map((p) => {
+              const isSelected = selectedIds.includes(p.id);
+              const isExpanded = expandedRowIds.has(p.id);
+              const priorityInfo = calculateProjectPriority(p);
+              const datelineInfo = getProjectDatelineInfo(p);
+              const progress = getProgressConstruction(p);
+              const styleInfo = getProgressColorStyles(progress);
+              const panjang = getPanjangRelokasi(p);
+              const fo = getKebutuhanKabelFO(p);
+              const coax = getKebutuhanKabelCoax(p);
+
+              return (
+                <div
+                  key={p.id}
+                  className={`rounded-xl border transition-all duration-200 bg-slate-900/90 p-4 space-y-3 shadow-lg flex flex-col justify-between ${
+                    isSelected
+                      ? 'border-blue-500 ring-1 ring-blue-500/50 bg-blue-950/20'
+                      : 'border-slate-800 hover:border-slate-700'
+                  }`}
+                >
+                  {/* Card Header */}
+                  <div className="space-y-2">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <input
+                          type="checkbox"
+                          checked={isSelected}
+                          onChange={() => onToggleSelect(p.id)}
+                          className="rounded bg-slate-900 border-slate-700 text-blue-600 focus:ring-0 cursor-pointer mt-0.5"
+                        />
+                        <div>
+                          <div className="flex items-center gap-1.5">
+                            <span className="font-mono font-bold text-sm text-blue-400">
+                              {p.projectDefinition}
+                            </span>
+                            <span className="px-1.5 py-0.2 rounded bg-slate-800 text-[10px] text-slate-400 font-mono border border-slate-700">
+                              {p.years}
+                            </span>
+                          </div>
+                          <span className="text-[11px] text-slate-400">
+                            {p.area} {p.months ? `• ${p.months}` : ''}
+                          </span>
+                        </div>
                       </div>
-                      <div className="w-16 bg-slate-800 h-1 rounded-full mx-auto mt-1 overflow-hidden">
+
+                      {/* Priority Pill */}
+                      <span
+                        title={priorityInfo.reason}
+                        className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10px] font-black ${priorityInfo.badgeClass}`}
+                      >
+                        <span className={`w-1.5 h-1.5 rounded-full ${priorityInfo.dotClass}`} />
+                        <span>{priorityInfo.level}</span>
+                      </span>
+                    </div>
+
+                    {/* Description (Truncated) */}
+                    <p
+                      className="text-xs text-slate-200 font-medium line-clamp-2"
+                      title={p.projectDescription}
+                    >
+                      {p.projectDescription || '-'}
+                    </p>
+                  </div>
+
+                  {/* Card Mid: Vendor, Progress, Dateline */}
+                  <div className="space-y-2.5 pt-1 border-t border-slate-800/80">
+                    {/* Vendor */}
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="text-slate-400">Vendor:</span>
+                      <span
+                        className="font-semibold text-slate-200 truncate max-w-[170px]"
+                        title={p.vendorName}
+                      >
+                        {p.vendorName || '-'}
+                      </span>
+                    </div>
+
+                    {/* Progress Construction */}
+                    <div className="space-y-1">
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="text-slate-400 flex items-center gap-1">
+                          <TrendingUp className="w-3 h-3 text-amber-400" />
+                          <span>Progress:</span>
+                        </span>
+                        <div className="flex items-center gap-1.5">
+                          <span className={`font-mono font-bold ${styleInfo.textClass}`}>{progress}%</span>
+                          <span className={`px-1.5 py-0.2 rounded text-[9px] font-bold ${styleInfo.badgeClass}`}>
+                            {p.civilWork || (progress === 100 ? 'Done' : progress > 0 ? 'Progress' : 'Not Yet')}
+                          </span>
+                        </div>
+                      </div>
+                      <div className={`w-full h-1.5 rounded-full ${styleInfo.trackClass} overflow-hidden p-0.2 border border-slate-800`}>
                         <div
-                          className="bg-emerald-400 h-full rounded-full"
-                          style={{
-                            width: `${p.planPhaseFO ? Math.min(100, ((p.phaseCompletedFO || 0) / p.planPhaseFO) * 100) : 0}%`
-                          }}
+                          className={`h-full rounded-full transition-all duration-300 bg-gradient-to-r ${styleInfo.gradientClass}`}
+                          style={{ width: `${progress}%` }}
                         />
                       </div>
-                    </td>
+                    </div>
 
-                    {/* Project Status */}
-                    <td className="p-3 text-center">
-                      <span
-                        className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                          p.projectStatus === 'Closed'
-                            ? 'bg-cyan-500/20 text-cyan-300 border border-cyan-500/40'
-                            : 'bg-blue-500/20 text-blue-300 border border-blue-500/40'
-                        }`}
-                      >
-                        {p.projectStatus}
-                      </span>
-                    </td>
-
-                    {/* CRUD Actions */}
-                    <td className="p-3 text-right">
-                      <div className="flex items-center justify-end gap-1">
-                        <button
-                          id={`btn-view-${p.id}`}
-                          onClick={() => onViewDetail(p)}
-                          title="Lihat Detail Lengkap"
-                          className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 transition"
-                        >
-                          <Eye className="w-3.5 h-3.5" />
-                        </button>
-
-                        <button
-                          id={`btn-material-${p.id}`}
-                          onClick={() => onOpenMaterialModal(p)}
-                          title="Detail Material & Kabel"
-                          className="p-1.5 rounded-lg bg-purple-500/20 hover:bg-purple-500/30 text-purple-300 transition border border-purple-500/30"
-                        >
-                          <Package className="w-3.5 h-3.5" />
-                        </button>
-
-                        <button
-                          id={`btn-edit-${p.id}`}
-                          onClick={() => onEdit(p)}
-                          title="Edit Project"
-                          className="p-1.5 rounded-lg bg-blue-500/20 hover:bg-blue-500/30 text-blue-300 transition border border-blue-500/30"
-                        >
-                          <Edit className="w-3.5 h-3.5" />
-                        </button>
-
-                        <button
-                          id={`btn-duplicate-${p.id}`}
-                          onClick={() => onDuplicate(p)}
-                          title="Duplikasi Project"
-                          className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 transition"
-                        >
-                          <Copy className="w-3.5 h-3.5" />
-                        </button>
-
-                        <button
-                          id={`btn-delete-${p.id}`}
-                          onClick={() => onDelete(p.id)}
-                          title="Hapus Project"
-                          className="p-1.5 rounded-lg bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 transition border border-rose-500/30"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
+                    {/* Dateline & SAP Tag */}
+                    <div className="flex items-center justify-between text-[11px] pt-1">
+                      <div className="flex items-center gap-1 font-mono text-slate-300">
+                        <Calendar className="w-3 h-3 text-indigo-400" />
+                        <span>{datelineInfo.dateString}</span>
                       </div>
-                    </td>
-                  </tr>
-                );
-              })
-            )}
-          </tbody>
-        </table>
-      </div>
+                      <div className="flex items-center gap-1">
+                        <span
+                          className={`px-1.5 py-0.2 rounded text-[9px] font-bold ${
+                            p.sap === 'UP'
+                              ? 'bg-emerald-500/20 text-emerald-300'
+                              : 'bg-amber-500/20 text-amber-300'
+                          }`}
+                        >
+                          SAP {p.sap}
+                        </span>
+                        <span
+                          className={`px-1.5 py-0.2 rounded text-[9px] font-bold ${
+                            p.projectStatus === 'Closed'
+                              ? 'bg-cyan-500/20 text-cyan-300'
+                              : 'bg-blue-500/20 text-blue-300'
+                          }`}
+                        >
+                          {p.projectStatus}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Accordion Drawer inside Card */}
+                  {isExpanded && (
+                    <div className="p-3 bg-slate-950 rounded-xl border border-slate-800 space-y-2 text-xs animate-in fade-in duration-150">
+                      <div className="flex justify-between py-0.5 border-b border-slate-800 text-[11px]">
+                        <span className="text-slate-400">Panjang Relokasi:</span>
+                        <span className="font-mono text-indigo-300 font-bold">{formatCableLength(panjang)}</span>
+                      </div>
+                      <div className="flex justify-between py-0.5 border-b border-slate-800 text-[11px]">
+                        <span className="text-slate-400">Kabel FO:</span>
+                        <span className="font-mono text-blue-300">{formatCableLength(fo)}</span>
+                      </div>
+                      <div className="flex justify-between py-0.5 border-b border-slate-800 text-[11px]">
+                        <span className="text-slate-400">CO Activity:</span>
+                        <span className="text-slate-200">{p.coActivity}</span>
+                      </div>
+                      {p.updateRemarks && (
+                        <div className="text-[10px] text-amber-300 italic pt-1">
+                          Remarks: {p.updateRemarks}
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {/* Card Footer Actions */}
+                  <div className="pt-2 border-t border-slate-800/80 flex items-center justify-between">
+                    <button
+                      onClick={() => toggleRowExpansion(p.id)}
+                      className="text-[11px] text-blue-400 hover:text-blue-300 font-semibold flex items-center gap-1"
+                    >
+                      {isExpanded ? (
+                        <>
+                          <ChevronUp className="w-3.5 h-3.5" />
+                          <span>Tutup Detail</span>
+                        </>
+                      ) : (
+                        <>
+                          <ChevronDown className="w-3.5 h-3.5" />
+                          <span>Buka Detail</span>
+                        </>
+                      )}
+                    </button>
+
+                    <div className="flex items-center gap-1">
+                      <button
+                        onClick={() => onViewDetail(p)}
+                        title="Lihat Detail"
+                        className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300"
+                      >
+                        <Eye className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        onClick={() => onOpenMaterialModal(p)}
+                        title="Kelola Material"
+                        className="p-1.5 rounded-lg bg-purple-500/20 hover:bg-purple-500/30 text-purple-300 border border-purple-500/30"
+                      >
+                        <Package className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        onClick={() => onEdit(p)}
+                        title="Edit Project"
+                        className="p-1.5 rounded-lg bg-blue-500/20 hover:bg-blue-500/30 text-blue-300 border border-blue-500/30"
+                      >
+                        <Edit className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        onClick={() => onDelete(p.id)}
+                        title="Hapus Project"
+                        className="p-1.5 rounded-lg bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 border border-rose-500/30"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              );
+            })
+          )}
+        </div>
+      )}
 
       {/* Pagination & Rows Info */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2 text-xs text-slate-400">
         <div className="flex items-center gap-3">
           <span>
-            Menampilkan <strong>{sortedProjects.length > 0 ? (currentPage - 1) * itemsPerPage + 1 : 0}</strong>-
-            <strong>{Math.min(currentPage * itemsPerPage, sortedProjects.length)}</strong> dari <strong>{sortedProjects.length}</strong> project
+            Menampilkan{' '}
+            <strong>{sortedProjects.length > 0 ? (currentPage - 1) * itemsPerPage + 1 : 0}</strong>-
+            <strong>{Math.min(currentPage * itemsPerPage, sortedProjects.length)}</strong> dari{' '}
+            <strong>{sortedProjects.length}</strong> project
           </span>
 
           <div className="flex items-center gap-1.5">

@@ -1,4 +1,4 @@
-import { FC, useState } from 'react';
+import { FC, useState, useMemo } from 'react';
 import {
   PieChart as PieIcon,
   TrendingUp,
@@ -50,64 +50,66 @@ export const ChartSection: FC<ChartSectionProps> = ({
 }) => {
   const [chartMode, setChartMode] = useState<'all' | 'pie' | 'curva' | 'line' | 'bar'>('all');
 
-  // Section 1: Overview & Area Data
-  const areaPieData = [
+  // Section 1: Overview & Area Data (Derived via useMemo for reactive real-time sync)
+  const areaPieData = useMemo(() => [
     { name: 'Jabo 1', value: h1.jabo1 },
     { name: 'Jabo 2', value: h1.jabo2 },
     { name: 'Jabo 3', value: h1.jabo3 }
-  ].filter(d => d.value > 0);
+  ].filter(d => d.value > 0), [h1.jabo1, h1.jabo2, h1.jabo3]);
 
-  const yearBarData = [
+  const yearBarData = useMemo(() => [
     { name: 'Year 2025', count: h1.year2025, percentage: h1.totalProjects > 0 ? Math.round((h1.year2025 / h1.totalProjects) * 100) : 0 },
     { name: 'Year 2026', count: h1.year2026, percentage: h1.totalProjects > 0 ? Math.round((h1.year2026 / h1.totalProjects) * 100) : 0 }
-  ];
+  ], [h1.year2025, h1.year2026, h1.totalProjects]);
 
-  // Section 2: SAP & Phase FO Data
-  const sapPieData = [
+  // Section 2: SAP & Phase FO Data (Derived via useMemo)
+  const sapPieData = useMemo(() => [
     { name: 'SAP UP', value: h2.sapUp },
     { name: 'SAP NY', value: h2.sapNY }
-  ].filter(d => d.value > 0);
+  ].filter(d => d.value > 0), [h2.sapUp, h2.sapNY]);
 
-  const statusPieData = [
+  const statusPieData = useMemo(() => [
     { name: 'Open Projects', value: h2.statusOpen },
     { name: 'Closed Projects', value: h2.statusClosed }
-  ].filter(d => d.value > 0);
+  ].filter(d => d.value > 0), [h2.statusOpen, h2.statusClosed]);
 
-  // Section 3: CO Activity Data
-  const coActivityPieData = [
+  // Section 3: CO Activity Data (Derived via useMemo)
+  const coActivityPieData = useMemo(() => [
     { name: 'Done', value: h3.coDone },
     { name: 'On Going', value: h3.coOnGoing },
     { name: 'Not Yet', value: h3.coNotYet }
-  ].filter(d => d.value > 0);
+  ].filter(d => d.value > 0), [h3.coDone, h3.coOnGoing, h3.coNotYet]);
 
-  // Section 4: CO Type & Material Data
-  const coTypePieData = [
+  // Section 4: CO Type & Material Data (Derived via useMemo)
+  const coTypePieData = useMemo(() => [
     { name: 'FO Only', value: h4.coTypeFO },
     { name: 'Coax Only', value: h4.coTypeCoax },
     { name: 'FO & Coax', value: h4.coTypeFoCoax },
     { name: 'On Plan', value: h4.coTypeOnPlan }
-  ].filter(d => d.value > 0);
+  ].filter(d => d.value > 0), [h4.coTypeFO, h4.coTypeCoax, h4.coTypeFoCoax, h4.coTypeOnPlan]);
 
-  // Monthly Curve (Spline Area) Progression Data
-  const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-  const monthlyTimelineData = monthNames.map(m => {
-    const monthProjects = projects.filter(p => p.months?.toLowerCase().startsWith(m.toLowerCase()));
-    const planPhases = monthProjects.reduce((acc, curr) => acc + (curr.planPhaseFO || 0), 0);
-    const completedPhases = monthProjects.reduce((acc, curr) => acc + (curr.phaseCompletedFO || 0), 0);
-    const cableMeters = monthProjects.reduce((acc, curr) => acc + (curr.material?.panjangRelokasi || 0), 0);
-    const totalCount = monthProjects.length;
+  // Monthly Curve (Spline Area) Progression Data (Derived directly from projects)
+  const monthlyTimelineData = useMemo(() => {
+    const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    return monthNames.map(m => {
+      const monthProjects = projects.filter(p => p.months?.toLowerCase().startsWith(m.toLowerCase()));
+      const planPhases = monthProjects.reduce((acc, curr) => acc + (curr.planPhaseFO || 0), 0);
+      const completedPhases = monthProjects.reduce((acc, curr) => acc + (curr.phaseCompletedFO || 0), 0);
+      const cableMeters = monthProjects.reduce((acc, curr) => acc + (curr.material?.panjangRelokasi || 0), 0);
+      const totalCount = monthProjects.length;
 
-    return {
-      month: m,
-      projects: totalCount,
-      planPhaseFO: planPhases,
-      phaseCompletedFO: completedPhases,
-      cableMeters: Math.round(cableMeters / 100) // in hectometers for scale
-    };
-  });
+      return {
+        month: m,
+        projects: totalCount,
+        planPhaseFO: planPhases,
+        phaseCompletedFO: completedPhases,
+        cableMeters: Math.round(cableMeters / 100) // in hectometers for scale
+      };
+    });
+  }, [projects]);
 
-  // Area comparison Data
-  const areaComparisonData = [
+  // Area comparison Data (Derived from projects & h1)
+  const areaComparisonData = useMemo(() => [
     {
       area: 'Jabo 1',
       total: h1.jabo1,
@@ -132,22 +134,24 @@ export const ChartSection: FC<ChartSectionProps> = ({
       coDone: projects.filter(p => p.area === 'Jabo 3' && p.coActivity === 'Done').length,
       cableKm: Number((projects.filter(p => p.area === 'Jabo 3').reduce((s, p) => s + (p.material?.panjangRelokasi || 0), 0) / 1000).toFixed(1))
     }
-  ];
+  ], [projects, h1.jabo1, h1.jabo2, h1.jabo3]);
 
-  // Top 6 Vendors workload
-  const vendorCounts: { [key: string]: number } = {};
-  projects.forEach(p => {
-    const v = p.vendorName || 'Unknown';
-    vendorCounts[v] = (vendorCounts[v] || 0) + 1;
-  });
-  const topVendorsData = Object.entries(vendorCounts)
-    .sort((a, b) => b[1] - a[1])
-    .slice(0, 6)
-    .map(([vendor, count]) => ({
-      vendor: vendor.length > 18 ? vendor.substring(0, 16) + '...' : vendor,
-      fullName: vendor,
-      count
-    }));
+  // Top 6 Vendors workload (Derived from projects)
+  const topVendorsData = useMemo(() => {
+    const vendorCounts: { [key: string]: number } = {};
+    projects.forEach(p => {
+      const v = p.vendorName || 'Unknown';
+      vendorCounts[v] = (vendorCounts[v] || 0) + 1;
+    });
+    return Object.entries(vendorCounts)
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 6)
+      .map(([vendor, count]) => ({
+        vendor: vendor.length > 18 ? vendor.substring(0, 16) + '...' : vendor,
+        fullName: vendor,
+        count
+      }));
+  }, [projects]);
 
   return (
     <div id="analytics-charts-section" className="space-y-6">

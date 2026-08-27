@@ -2,6 +2,7 @@ import { FC } from 'react';
 import {
   LayoutDashboard,
   Calendar,
+  CalendarRange,
   Package,
   Plus,
   Download,
@@ -11,7 +12,7 @@ import {
 } from 'lucide-react';
 import { Header1Metrics, Header2Metrics } from '../types';
 
-export type MainViewType = 'dashboard' | 'calendar' | 'material';
+export type MainViewType = 'dashboard' | 'calendar' | 'timeline' | 'material';
 
 interface NavbarProps {
   h1: Header1Metrics;
@@ -61,11 +62,11 @@ export const Navbar: FC<NavbarProps> = ({
         </div>
 
         {/* Center: Main Navigation Menu / View Switcher */}
-        <nav aria-label="Main View Navigation" className="flex items-center bg-slate-900/90 p-1 rounded-2xl border border-slate-800 self-start md:self-center shadow-inner">
+        <nav aria-label="Main View Navigation" className="flex items-center bg-slate-900/90 p-1 rounded-2xl border border-slate-800 self-start md:self-center shadow-inner overflow-x-auto max-w-full">
           <button
             id="nav-tab-dashboard"
             onClick={() => onViewChange('dashboard')}
-            className={`flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-bold transition ${
+            className={`flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-bold transition whitespace-nowrap ${
               currentView === 'dashboard'
                 ? 'bg-blue-600 text-white shadow-md shadow-blue-600/30'
                 : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/50'
@@ -76,25 +77,38 @@ export const Navbar: FC<NavbarProps> = ({
           </button>
 
           <button
-            id="nav-tab-calendar"
-            onClick={() => onViewChange('calendar')}
-            className={`flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-bold transition ${
-              currentView === 'calendar'
+            id="nav-tab-timeline"
+            onClick={() => onViewChange('timeline')}
+            className={`flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-bold transition whitespace-nowrap ${
+              currentView === 'timeline'
                 ? 'bg-indigo-600 text-white shadow-md shadow-indigo-600/30'
                 : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/50'
             }`}
           >
-            <Calendar className="w-4 h-4 text-indigo-300" />
-            <span>Kalender & Jadwal</span>
+            <CalendarRange className="w-4 h-4 text-indigo-300" />
+            <span>Timeline Schedule</span>
             <span className="px-1.5 py-0.2 rounded-full bg-indigo-500/20 text-indigo-300 text-[10px] font-extrabold hidden lg:inline">
-              New
+              Gantt
             </span>
+          </button>
+
+          <button
+            id="nav-tab-calendar"
+            onClick={() => onViewChange('calendar')}
+            className={`flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-bold transition whitespace-nowrap ${
+              currentView === 'calendar'
+                ? 'bg-blue-600 text-white shadow-md shadow-blue-600/30'
+                : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/50'
+            }`}
+          >
+            <Calendar className="w-4 h-4 text-blue-300" />
+            <span>Kalender & Jadwal</span>
           </button>
 
           <button
             id="nav-tab-material"
             onClick={() => onViewChange('material')}
-            className={`flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-bold transition ${
+            className={`flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-bold transition whitespace-nowrap ${
               currentView === 'material'
                 ? 'bg-purple-600 text-white shadow-md shadow-purple-600/30'
                 : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/50'

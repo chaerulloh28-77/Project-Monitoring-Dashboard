@@ -1,226 +1,109 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useMemo } from 'react';
+import { ProjectProvider, useProjects } from './context/ProjectContext';
 import { Navbar, MainViewType } from './components/Navbar';
 import { ExecutivePulseBanner } from './components/ExecutivePulseBanner';
 import { HeaderSummaryBar } from './components/HeaderSummaryBar';
 import { ChartSection } from './components/ChartSection';
 import { ProjectTable } from './components/ProjectTable';
+import { TimelineScheduleView } from './components/TimelineScheduleView';
 import { ProjectCalendarView } from './components/ProjectCalendarView';
 import { MaterialHubView } from './components/MaterialHubView';
 import { ProjectModal } from './components/ProjectModal';
 import { MaterialModal } from './components/MaterialModal';
 import { ProjectDetailModal } from './components/ProjectDetailModal';
 import { ExportModal } from './components/ExportModal';
-import { INITIAL_PROJECTS } from './data/initialData';
-import {
-  ProjectItem,
-  FilterState,
-  ProjectMaterial
-} from './types';
-import {
-  calculateHeader1Metrics,
-  calculateHeader2Metrics,
-  calculateHeader3Metrics,
-  calculateHeader4Metrics
-} from './utils/metricUtils';
-import { CheckCircle2, AlertCircle, LayoutDashboard, Calendar, Package } from 'lucide-react';
+import { ProjectItem, ProjectMaterial } from './types';
+import { CheckCircle2, AlertCircle } from 'lucide-react';
 
-const LOCAL_STORAGE_KEY = 'PROJECT_MONITORING_DASHBOARD_DATA_V2';
-
-export function App() {
+function DashboardLayout() {
   // Main view navigation: 'dashboard' | 'calendar' | 'material'
   const [mainView, setMainView] = useState<MainViewType>('dashboard');
 
-  // Load persistent or seed projects
-  const [projects, setProjects] = useState<ProjectItem[]>(() => {
-    try {
-      const saved = localStorage.getItem(LOCAL_STORAGE_KEY);
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          return parsed;
-        }
-      }
-    } catch (e) {
-      console.warn('Failed to parse saved projects from localStorage:', e);
-    }
-    return INITIAL_PROJECTS;
-  });
+  // Consume Centralized Single Source of Truth & Reactive Derived States
+  const {
+    projects,
+    filters,
+    activeHeaderTab,
+    selectedIds,
+    toast,
+    h1,
+    h2,
+    h3,
+    h4,
+    handleFilterChange,
+    handleResetFilters,
+    setActiveHeaderTab,
+    handleToggleSelect,
+    handleSelectAll,
+    saveProject,
+    deleteProject,
+    bulkDelete,
+    duplicateProject,
+    saveMaterial,
+    updateProjectProgress,
+    resetToDefault,
+    importProjects
+  } = useProjects();
 
-  // Sync to local storage
-  useEffect(() => {
-    try {
-      localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(projects));
-    } catch (e) {
-      console.error('Error saving projects to localStorage:', e);
-    }
-  }, [projects]);
-
-  // Active Tab for category drilldown (0: All, 1: Overview & Area, 2: SAP & Progres, 3: CO Activity, 4: Material & Tipe)
-  const [activeHeaderTab, setActiveHeaderTab] = useState<number>(0);
-
-  // Filters
-  const [filters, setFilters] = useState<FilterState>({
-    search: '',
-    area: '',
-    sap: '',
-    year: '',
-    projectStatus: '',
-    coActivity: '',
-    coType: '',
-    vendor: '',
-    civilWork: '',
-    cablePull: '',
-    priority: ''
-  });
-
-  // Selection
-  const [selectedIds, setSelectedIds] = useState<string[]>([]);
-
-  // Modals state
+  // Modal states
   const [isProjectModalOpen, setIsProjectModalOpen] = useState(false);
-  const [editingProject, setEditingProject] = useState<ProjectItem | null>(null);
+  const [editingProjectId, setEditingProjectId] = useState<string | null>(null);
 
   const [isMaterialModalOpen, setIsMaterialModalOpen] = useState(false);
-  const [materialProject, setMaterialProject] = useState<ProjectItem | null>(null);
+  const [materialProjectId, setMaterialProjectId] = useState<string | null>(null);
 
   const [isDetailModalOpen, setIsDetailModalOpen] = useState(false);
-  const [detailProject, setDetailProject] = useState<ProjectItem | null>(null);
+  const [detailProjectId, setDetailProjectId] = useState<string | null>(null);
 
   const [isExportModalOpen, setIsExportModalOpen] = useState(false);
 
-  // Toast feedback state
-  const [toast, setToast] = useState<{ message: string; type: 'success' | 'info' | 'error' } | null>(null);
+  // Derive live project objects directly from central projects array so modals reflect real-time updates
+  const currentEditingProject = useMemo(() => {
+    return editingProjectId ? projects.find((p) => p.id === editingProjectId) || null : null;
+  }, [editingProjectId, projects]);
 
-  const showToast = (message: string, type: 'success' | 'info' | 'error' = 'success') => {
-    setToast({ message, type });
-    setTimeout(() => {
-      setToast(null);
-    }, 4000);
-  };
+  const currentMaterialProject = useMemo(() => {
+    return materialProjectId ? projects.find((p) => p.id === materialProjectId) || null : null;
+  }, [materialProjectId, projects]);
 
-  // Dynamic KPI Calculations connected reactively across all 4 headers
-  const header1Metrics = useMemo(() => calculateHeader1Metrics(projects), [projects]);
-  const header2Metrics = useMemo(() => calculateHeader2Metrics(projects), [projects]);
-  const header3Metrics = useMemo(() => calculateHeader3Metrics(projects), [projects]);
-  const header4Metrics = useMemo(() => calculateHeader4Metrics(projects), [projects]);
+  const currentDetailProject = useMemo(() => {
+    return detailProjectId ? projects.find((p) => p.id === detailProjectId) || null : null;
+  }, [detailProjectId, projects]);
 
-  // Filter change handlers
-  const handleFilterChange = (key: keyof FilterState, value: string) => {
-    setFilters((prev) => ({ ...prev, [key]: value }));
-  };
-
-  const handleResetFilters = () => {
-    setFilters({
-      search: '',
-      area: '',
-      sap: '',
-      year: '',
-      projectStatus: '',
-      coActivity: '',
-      coType: '',
-      vendor: '',
-      civilWork: '',
-      cablePull: '',
-      priority: ''
-    });
-    showToast('Filter telah direset ke seluruh data.', 'info');
-  };
-
-  // CRUD Operations
+  // Modal Handlers
   const handleAddNewProject = () => {
-    setEditingProject(null);
+    setEditingProjectId(null);
     setIsProjectModalOpen(true);
   };
 
   const handleEditProject = (project: ProjectItem) => {
-    setEditingProject(project);
+    setEditingProjectId(project.id);
     setIsProjectModalOpen(true);
   };
 
-  const handleSaveProject = (savedProject: ProjectItem) => {
-    const existingIndex = projects.findIndex((p) => p.id === savedProject.id);
-
-    if (existingIndex >= 0) {
-      // Update
-      const updated = [...projects];
-      updated[existingIndex] = savedProject;
-      setProjects(updated);
-      showToast(`Data project ${savedProject.projectDefinition} berhasil diperbarui!`, 'success');
-    } else {
-      // Create new
-      setProjects([savedProject, ...projects]);
-      showToast(`Project baru ${savedProject.projectDefinition} berhasil disimpan!`, 'success');
-    }
+  const handleOpenMaterialModal = (project: ProjectItem) => {
+    setMaterialProjectId(project.id);
+    setIsMaterialModalOpen(true);
   };
 
-  const handleDeleteProject = (id: string) => {
-    const target = projects.find((p) => p.id === id);
-    setProjects((prev) => prev.filter((p) => p.id !== id));
-    setSelectedIds((prev) => prev.filter((selId) => selId !== id));
-    showToast(`Project ${target?.projectDefinition || id} berhasil dihapus.`, 'info');
+  const handleViewDetail = (project: ProjectItem) => {
+    setDetailProjectId(project.id);
+    setIsDetailModalOpen(true);
   };
 
-  const handleDuplicateProject = (project: ProjectItem) => {
-    const newId = `GOV${Math.floor(1000000 + Math.random() * 900000)}`;
-    const cloned: ProjectItem = {
-      ...project,
-      id: newId,
-      projectDefinition: newId,
-      projectDescription: `${project.projectDescription} (Copy)`
-    };
-    setProjects([cloned, ...projects]);
-    showToast(`Project berhasil diduplikasi menjadi ${newId}.`, 'success');
+  const handleSaveProjectModal = (project: ProjectItem) => {
+    saveProject(project);
+    setIsProjectModalOpen(false);
   };
 
-  const handleSaveMaterial = (projectId: string, material: ProjectMaterial) => {
-    setProjects((prev) =>
-      prev.map((p) => (p.id === projectId ? { ...p, material } : p))
-    );
-    showToast('Spesifikasi alokasi material berhasil disimpan!', 'success');
-  };
-
-  const handleBulkDelete = () => {
-    if (selectedIds.length === 0) return;
-    if (confirm(`Yakin ingin menghapus ${selectedIds.length} project terpilih?`)) {
-      setProjects((prev) => prev.filter((p) => !selectedIds.includes(p.id)));
-      setSelectedIds([]);
-      showToast(`${selectedIds.length} project berhasil dihapus.`, 'info');
-    }
-  };
-
-  const handleToggleSelect = (id: string) => {
-    setSelectedIds((prev) =>
-      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
-    );
-  };
-
-  const handleSelectAll = (ids: string[]) => {
-    const allSelected = ids.every((id) => selectedIds.includes(id));
-    if (allSelected) {
-      setSelectedIds((prev) => prev.filter((id) => !ids.includes(id)));
-    } else {
-      const merged = new Set([...selectedIds, ...ids]);
-      setSelectedIds(Array.from(merged));
-    }
-  };
-
-  const handleResetToDefault = () => {
-    if (confirm('Apakah Anda yakin ingin me-reset seluruh data ke data awal bawaan?')) {
-      setProjects(INITIAL_PROJECTS);
-      setSelectedIds([]);
-      handleResetFilters();
-      showToast('Data dashboard telah direset ke kondisi awal.', 'info');
-    }
-  };
-
-  const handleImportData = (importedProjects: ProjectItem[]) => {
-    setProjects(importedProjects);
-    showToast(`Berhasil mengimpor ${importedProjects.length} data project!`, 'success');
+  const handleSaveMaterialModal = (projectId: string, material: ProjectMaterial) => {
+    saveMaterial(projectId, material);
+    setIsMaterialModalOpen(false);
   };
 
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col font-sans selection:bg-blue-600 selection:text-white">
-      {/* Toast Notification */}
+      {/* Central Toast Notification */}
       {toast && (
         <div
           id="global-toast"
@@ -243,23 +126,23 @@ export function App() {
 
       {/* Navigation Topbar with integrated Menu switcher */}
       <Navbar
-        h1={header1Metrics}
-        h2={header2Metrics}
+        h1={h1}
+        h2={h2}
         currentView={mainView}
         onViewChange={setMainView}
         onAddNew={handleAddNewProject}
         onOpenExport={() => setIsExportModalOpen(true)}
-        onResetToDefault={handleResetToDefault}
+        onResetToDefault={resetToDefault}
       />
 
       {/* Main Container */}
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
-        {/* Executive Pulse Banner */}
+        {/* Executive Pulse Banner (Derived State in Real-Time) */}
         <ExecutivePulseBanner
-          h1={header1Metrics}
-          h2={header2Metrics}
-          h3={header3Metrics}
-          h4={header4Metrics}
+          h1={h1}
+          h2={h2}
+          h3={h3}
+          h4={h4}
           filters={filters}
           onFilterChange={handleFilterChange}
           onResetFilters={handleResetFilters}
@@ -271,10 +154,10 @@ export function App() {
             {/* 4 Connected Interactive Headers */}
             <section aria-label="KPI Headers">
               <HeaderSummaryBar
-                h1={header1Metrics}
-                h2={header2Metrics}
-                h3={header3Metrics}
-                h4={header4Metrics}
+                h1={h1}
+                h2={h2}
+                h3={h3}
+                h4={h4}
                 filters={filters}
                 onFilterChange={handleFilterChange}
                 onResetFilters={handleResetFilters}
@@ -287,10 +170,10 @@ export function App() {
             <section aria-label="Visual Analytics Charts">
               <ChartSection
                 projects={projects}
-                h1={header1Metrics}
-                h2={header2Metrics}
-                h3={header3Metrics}
-                h4={header4Metrics}
+                h1={h1}
+                h2={h2}
+                h3={h3}
+                h4={h4}
                 activeHeaderTab={activeHeaderTab}
               />
             </section>
@@ -304,47 +187,46 @@ export function App() {
                 onResetFilters={handleResetFilters}
                 onAddNew={handleAddNewProject}
                 onEdit={handleEditProject}
-                onDelete={handleDeleteProject}
-                onViewDetail={(p) => {
-                  setDetailProject(p);
-                  setIsDetailModalOpen(true);
-                }}
-                onOpenMaterialModal={(p) => {
-                  setMaterialProject(p);
-                  setIsMaterialModalOpen(true);
-                }}
+                onDelete={deleteProject}
+                onViewDetail={handleViewDetail}
+                onOpenMaterialModal={handleOpenMaterialModal}
                 onOpenExportModal={() => setIsExportModalOpen(true)}
-                onDuplicate={handleDuplicateProject}
+                onDuplicate={duplicateProject}
                 selectedIds={selectedIds}
                 onToggleSelect={handleToggleSelect}
                 onSelectAll={handleSelectAll}
-                onBulkDelete={handleBulkDelete}
+                onBulkDelete={() => bulkDelete()}
               />
             </section>
           </div>
         )}
 
-        {/* VIEW 2: KALENDER & JADWAL PROYEK */}
+        {/* VIEW 2: TIMELINE SCHEDULE (GANTT CHART VIEW) */}
+        {mainView === 'timeline' && (
+          <TimelineScheduleView
+            projects={projects}
+            onViewDetail={handleViewDetail}
+            onEditProject={handleEditProject}
+            onAddNewProject={handleAddNewProject}
+            onUpdateProgress={updateProjectProgress}
+          />
+        )}
+
+        {/* VIEW 3: KALENDER & JADWAL PROYEK */}
         {mainView === 'calendar' && (
           <ProjectCalendarView
             projects={projects}
-            onViewDetail={(p) => {
-              setDetailProject(p);
-              setIsDetailModalOpen(true);
-            }}
+            onViewDetail={handleViewDetail}
             onEditProject={handleEditProject}
             onAddNewProject={handleAddNewProject}
           />
         )}
 
-        {/* VIEW 3: MATERIAL & LOGISTIK */}
+        {/* VIEW 4: MATERIAL & LOGISTIK */}
         {mainView === 'material' && (
           <MaterialHubView
             projects={projects}
-            onOpenMaterialModal={(p) => {
-              setMaterialProject(p);
-              setIsMaterialModalOpen(true);
-            }}
+            onOpenMaterialModal={handleOpenMaterialModal}
             onOpenExportModal={() => setIsExportModalOpen(true)}
           />
         )}
@@ -354,34 +236,34 @@ export function App() {
       <ProjectModal
         isOpen={isProjectModalOpen}
         onClose={() => setIsProjectModalOpen(false)}
-        onSave={handleSaveProject}
-        initialProject={editingProject}
+        onSave={handleSaveProjectModal}
+        initialProject={currentEditingProject}
       />
 
       <MaterialModal
         isOpen={isMaterialModalOpen}
         onClose={() => setIsMaterialModalOpen(false)}
-        project={materialProject}
-        onSaveMaterial={handleSaveMaterial}
+        project={currentMaterialProject}
+        onSaveMaterial={handleSaveMaterialModal}
       />
 
       <ProjectDetailModal
         isOpen={isDetailModalOpen}
         onClose={() => setIsDetailModalOpen(false)}
-        project={detailProject}
+        project={currentDetailProject}
         onEdit={handleEditProject}
-        onDelete={handleDeleteProject}
-        onOpenMaterialModal={(p) => {
-          setMaterialProject(p);
-          setIsMaterialModalOpen(true);
+        onDelete={(id) => {
+          deleteProject(id);
+          setIsDetailModalOpen(false);
         }}
+        onOpenMaterialModal={handleOpenMaterialModal}
       />
 
       <ExportModal
         isOpen={isExportModalOpen}
         onClose={() => setIsExportModalOpen(false)}
         projects={projects}
-        onImportData={handleImportData}
+        onImportData={importProjects}
       />
 
       {/* Footer */}
@@ -402,6 +284,14 @@ export function App() {
         </div>
       </footer>
     </div>
+  );
+}
+
+export function App() {
+  return (
+    <ProjectProvider>
+      <DashboardLayout />
+    </ProjectProvider>
   );
 }
 
