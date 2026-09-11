@@ -90,12 +90,13 @@ export function calculateProjectPriority(project: ProjectItem, refDate: Date = n
     };
   }
 
-  // Rule 3: P3 (Hijau) -> PO = N/A atau target tahun depan
-  if (project.poStatus === 'N/A' || isNextYr) {
-    const reasonDetail = project.poStatus === 'N/A' && isNextYr
-      ? 'PO N/A & Target Tahun Depan'
-      : project.poStatus === 'N/A'
-      ? 'PO Status N/A'
+  // Rule 3: P3 (Hijau) -> PO = Not Yet / N/A atau target tahun depan
+  const isPONotYet = project.poStatus === 'Not Yet' || project.poStatus === 'N/A';
+  if (isPONotYet || isNextYr) {
+    const reasonDetail = isPONotYet && isNextYr
+      ? 'PO Belum Terbit & Target Tahun Depan'
+      : isPONotYet
+      ? 'PO Belum Terbit (Not Yet)'
       : 'Target Tahun Depan';
 
     return {

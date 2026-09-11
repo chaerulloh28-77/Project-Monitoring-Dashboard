@@ -346,3 +346,36 @@ export function getProjectDatelineInfo(project: ProjectItem, refDate: Date = new
     isOverdue: false
   };
 }
+
+/**
+ * Formats YYYY-MM-DD or DD/MM/YYYY into human-readable Indonesian date string
+ */
+export function formatDisplayDate(dateStr?: string): string {
+  if (!dateStr) return '-';
+  const clean = dateStr.trim();
+  if (!clean) return '-';
+
+  // If YYYY-MM-DD
+  const isoMatch = clean.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
+  if (isoMatch) {
+    const y = isoMatch[1];
+    const m = parseInt(isoMatch[2], 10) - 1;
+    const d = parseInt(isoMatch[3], 10);
+    const mName = INDONESIAN_MONTHS[m]?.short || isoMatch[2];
+    return `${d} ${mName} ${y}`;
+  }
+
+  // If DD/MM/YYYY or DD-MM-YYYY
+  const ddmmyyyy = clean.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{2,4})$/);
+  if (ddmmyyyy) {
+    const d = parseInt(ddmmyyyy[1], 10);
+    const m = parseInt(ddmmyyyy[2], 10) - 1;
+    let y = parseInt(ddmmyyyy[3], 10);
+    if (y < 100) y += 2000;
+    const mName = INDONESIAN_MONTHS[m]?.short || String(m + 1);
+    return `${d} ${mName} ${y}`;
+  }
+
+  return clean;
+}
+

@@ -32,10 +32,14 @@ import {
   getPanjangRelokasi,
   getKebutuhanKabelFO,
   getKebutuhanKabelCoax,
-  formatCableLength
+  formatCableLength,
+  getTotalHH,
+  getTotalHB,
+  getTotalMH,
+  getTotalChambers
 } from '../utils/materialUtils';
 import { calculateProjectPriority } from '../utils/priorityUtils';
-import { getProjectDatelineInfo, parseProjectDate } from '../utils/dateUtils';
+import { getProjectDatelineInfo, parseProjectDate, formatDisplayDate } from '../utils/dateUtils';
 import { getProgressConstruction, getProgressColorStyles } from '../utils/constructionUtils';
 
 interface ProjectTableProps {
@@ -156,7 +160,26 @@ export const ProjectTable: FC<ProjectTableProps> = ({
       if (filters.area && p.area !== filters.area) return false;
 
       // SAP filter
-      if (filters.sap && p.sap !== filters.sap) return false;
+      if (filters.sap) {
+        if (filters.sap === 'Approval Release' || filters.sap === 'UP') {
+          if (p.sap !== 'Approval Release' && p.sap !== 'UP') return false;
+        } else if (filters.sap === 'Not Yet' || filters.sap === 'NY') {
+          if (p.sap !== 'Not Yet' && p.sap !== 'NY') return false;
+        } else if (p.sap !== filters.sap) {
+          return false;
+        }
+      }
+
+      // PO Status filter
+      if (filters.poStatus) {
+        if (filters.poStatus === 'Release' || filters.poStatus === 'RELEASED') {
+          if (p.poStatus !== 'Release' && p.poStatus !== 'RELEASED') return false;
+        } else if (filters.poStatus === 'Not Yet' || filters.poStatus === 'N/A') {
+          if (p.poStatus !== 'Not Yet' && p.poStatus !== 'N/A') return false;
+        } else if (p.poStatus !== filters.poStatus) {
+          return false;
+        }
+      }
 
       // Year filter
       if (filters.year && String(p.years) !== filters.year) return false;
@@ -496,11 +519,12 @@ export const ProjectTable: FC<ProjectTableProps> = ({
             id="select-filter-sap"
             value={filters.sap}
             onChange={(e) => onFilterChange('sap', e.target.value)}
-            className="w-full px-3 py-2 bg-slate-950/70 border border-slate-700 rounded-xl text-xs text-slate-200 focus:outline-none focus:border-blue-500"
+            className="w-full px-3 py-2 bg-slate-950/70 border border-slate-700 rounded-xl text-xs text-slate-200 focus:outline-none focus:border-blue-500 font-medium"
           >
             <option value="">All SAP Status</option>
-            <option value="UP">SAP UP</option>
-            <option value="NY">SAP NY (Not Yet)</option>
+            <option value="Not Yet">Not Yet</option>
+            <option value="Submit">Submit</option>
+            <option value="Approval Release">Approval Release</option>
           </select>
         </div>
 
@@ -521,7 +545,23 @@ export const ProjectTable: FC<ProjectTableProps> = ({
 
       {/* Advanced Filter Collapsible Bar */}
       {showAdvancedFilters && (
-        <div className="p-3.5 bg-slate-950/80 rounded-xl border border-slate-800 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3 animate-in fade-in duration-200">
+        <div className="p-3.5 bg-slate-950/80 rounded-xl border border-slate-800 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-5 gap-3 animate-in fade-in duration-200">
+          <div>
+            <label className="text-[11px] font-medium text-slate-400 block mb-1">PO Status</label>
+            <select
+              id="select-filter-po-status"
+              value={filters.poStatus || ''}
+              onChange={(e) => onFilterChange('poStatus', e.target.value)}
+              className="w-full px-2.5 py-1.5 bg-slate-900 border border-slate-700 rounded-lg text-xs text-slate-200 focus:outline-none focus:border-blue-500"
+            >
+              <option value="">All PO Status</option>
+              <option value="Not Yet">Not Yet</option>
+              <option value="Submit">Submit</option>
+              <option value="Approval">Approval</option>
+              <option value="Release">Release</option>
+            </select>
+          </div>
+
           <div>
             <label className="text-[11px] font-medium text-slate-400 block mb-1">CO Activity</label>
             <select
@@ -849,21 +889,29 @@ export const ProjectTable: FC<ProjectTableProps> = ({
                           <div className="flex flex-col items-center gap-0.5">
                             <span
                               className={`inline-flex items-center px-1.5 py-0.2 rounded text-[9px] font-bold ${
-                                p.sap === 'UP'
+                                p.sap === 'Approval Release' || p.sap === 'UP'
                                   ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
+                                  : p.sap === 'Submit'
+                                  ? 'bg-blue-500/20 text-blue-300 border border-blue-500/40'
                                   : 'bg-amber-500/20 text-amber-300 border border-amber-500/40'
                               }`}
-                              title={`SAP Status: ${p.sap}`}
+                              title={`SAP: ${p.sap || 'Not Yet'}${p.sapSubmitDate ? ` | Submit: ${formatDisplayDate(p.sapSubmitDate)}` : ''}${p.sapReleaseDate ? ` | Release: ${formatDisplayDate(p.sapReleaseDate)}` : ''}`}
                             >
-                              {p.sap === 'UP' ? 'UP' : 'NY'}
+                              {p.sap === 'Approval Release' ? 'App Release' : p.sap || 'Not Yet'}
                             </span>
                             <span
-                              className={`text-[9px] font-mono truncate max-w-[70px] ${
-                                p.poStatus === 'RELEASED' ? 'text-blue-300' : 'text-slate-500'
+                              className={`text-[9px] font-mono truncate max-w-[80px] ${
+                                p.poStatus === 'Release' || p.poStatus === 'RELEASED'
+                                  ? 'text-emerald-300 font-semibold'
+                                  : p.poStatus === 'Approval'
+                                  ? 'text-purple-300 font-semibold'
+                                  : p.poStatus === 'Submit'
+                                  ? 'text-blue-300 font-semibold'
+                                  : 'text-slate-500'
                               }`}
-                              title={`PO Status: ${p.poStatus || 'N/A'}`}
+                              title={`PO: ${p.poStatus || 'Not Yet'}${p.poReleaseDate ? ` | Release: ${formatDisplayDate(p.poReleaseDate)}` : ''}`}
                             >
-                              PO: {p.poStatus || 'N/A'}
+                              PO: {p.poStatus || 'Not Yet'}
                             </span>
                           </div>
                         </td>
@@ -1033,6 +1081,12 @@ export const ProjectTable: FC<ProjectTableProps> = ({
                                       <span className="text-slate-400 font-sans">Kabel Coaxial:</span>
                                       <span className="font-bold text-purple-300">{formatCableLength(coax)}</span>
                                     </div>
+                                    <div className="flex justify-between py-1 border-b border-slate-800">
+                                      <span className="text-slate-400 font-sans">Chamber (HH / HB / MH):</span>
+                                      <span className="font-bold text-cyan-300">
+                                        {getTotalHH(p)} HH · {getTotalHB(p)} HB · {getTotalMH(p)} MH
+                                      </span>
+                                    </div>
                                     <div className="flex justify-between pt-0.5">
                                       <span className="text-slate-400 font-sans">Nomor Material Request:</span>
                                       <span className="text-slate-200">{p.material?.nomorMR || '-'}</span>
@@ -1044,7 +1098,7 @@ export const ProjectTable: FC<ProjectTableProps> = ({
                                 <div className="p-3 rounded-xl bg-slate-900/80 border border-slate-800 space-y-2">
                                   <div className="flex items-center gap-1.5 text-slate-300 font-bold text-xs">
                                     <Building2 className="w-3.5 h-3.5 text-emerald-400" />
-                                    <span>Status Lapangan & SAP</span>
+                                    <span>Status Lapangan, SAP & PO</span>
                                   </div>
 
                                   <div className="space-y-1.5 text-[11px]">
@@ -1059,6 +1113,18 @@ export const ProjectTable: FC<ProjectTableProps> = ({
                                     <div className="flex justify-between py-1 border-b border-slate-800">
                                       <span className="text-slate-400">CO Activity:</span>
                                       <span className="font-semibold text-slate-200">{p.coActivity || 'Not Yet'}</span>
+                                    </div>
+                                    <div className="flex justify-between py-1 border-b border-slate-800">
+                                      <span className="text-slate-400">PO Status:</span>
+                                      <span className="font-semibold text-blue-300">
+                                        {p.poStatus || 'Not Yet'}{p.poReleaseDate ? ` (Rel: ${formatDisplayDate(p.poReleaseDate)})` : ''}
+                                      </span>
+                                    </div>
+                                    <div className="flex justify-between py-1 border-b border-slate-800">
+                                      <span className="text-slate-400">SAP Status:</span>
+                                      <span className="font-semibold text-emerald-300">
+                                        {p.sap || 'Not Yet'}{p.sapReleaseDate ? ` (Rel: ${formatDisplayDate(p.sapReleaseDate)})` : p.sapSubmitDate ? ` (Sub: ${formatDisplayDate(p.sapSubmitDate)})` : ''}
+                                      </span>
                                     </div>
                                     <div className="flex justify-between items-center pt-0.5">
                                       <span className="text-slate-400">Phase FO:</span>
@@ -1204,15 +1270,30 @@ export const ProjectTable: FC<ProjectTableProps> = ({
                         <Calendar className="w-3 h-3 text-indigo-400" />
                         <span>{datelineInfo.dateString}</span>
                       </div>
-                      <div className="flex items-center gap-1">
+                      <div className="flex items-center gap-1 flex-wrap justify-end">
                         <span
                           className={`px-1.5 py-0.2 rounded text-[9px] font-bold ${
-                            p.sap === 'UP'
+                            p.sap === 'Approval Release' || p.sap === 'UP'
                               ? 'bg-emerald-500/20 text-emerald-300'
+                              : p.sap === 'Submit'
+                              ? 'bg-blue-500/20 text-blue-300'
                               : 'bg-amber-500/20 text-amber-300'
                           }`}
                         >
-                          SAP {p.sap}
+                          SAP: {p.sap || 'Not Yet'}
+                        </span>
+                        <span
+                          className={`px-1.5 py-0.2 rounded text-[9px] font-bold ${
+                            p.poStatus === 'Release' || p.poStatus === 'RELEASED'
+                              ? 'bg-emerald-500/20 text-emerald-300'
+                              : p.poStatus === 'Approval'
+                              ? 'bg-purple-500/20 text-purple-300'
+                              : p.poStatus === 'Submit'
+                              ? 'bg-blue-500/20 text-blue-300'
+                              : 'bg-slate-800 text-slate-400'
+                          }`}
+                        >
+                          PO: {p.poStatus || 'Not Yet'}
                         </span>
                         <span
                           className={`px-1.5 py-0.2 rounded text-[9px] font-bold ${

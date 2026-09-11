@@ -76,7 +76,15 @@ export const ProjectCalendarView: FC<ProjectCalendarViewProps> = ({
     return projects.filter((p) => {
       if (filterArea !== 'all' && p.area !== filterArea) return false;
       if (filterCO !== 'all' && p.coActivity !== filterCO) return false;
-      if (filterSAP !== 'all' && p.sap !== filterSAP) return false;
+      if (filterSAP !== 'all') {
+        if (filterSAP === 'Approval Release' || filterSAP === 'UP') {
+          if (p.sap !== 'Approval Release' && p.sap !== 'UP') return false;
+        } else if (filterSAP === 'Not Yet' || filterSAP === 'NY') {
+          if (p.sap !== 'Not Yet' && p.sap !== 'NY') return false;
+        } else if (p.sap !== filterSAP) {
+          return false;
+        }
+      }
 
       if (searchTerm) {
         const q = searchTerm.toLowerCase();
@@ -370,11 +378,12 @@ export const ProjectCalendarView: FC<ProjectCalendarViewProps> = ({
           <select
             value={filterSAP}
             onChange={(e) => setFilterSAP(e.target.value)}
-            className="px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-xs text-slate-200 focus:outline-none focus:border-indigo-500"
+            className="px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-xs text-slate-200 focus:outline-none focus:border-indigo-500 font-medium"
           >
             <option value="all">Semua SAP</option>
-            <option value="UP">SAP UP</option>
-            <option value="NY">SAP NY</option>
+            <option value="Not Yet">Not Yet</option>
+            <option value="Submit">Submit</option>
+            <option value="Approval Release">Approval Release</option>
           </select>
         </div>
       </div>

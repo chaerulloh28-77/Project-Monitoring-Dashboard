@@ -27,16 +27,22 @@ export function calculateHeader1Metrics(projects: ProjectItem[]): Header1Metrics
 }
 
 export function calculateHeader2Metrics(projects: ProjectItem[]): Header2Metrics {
-  let sapUp = 0;
-  let sapNY = 0;
+  let sapApprovalRelease = 0;
+  let sapSubmit = 0;
+  let sapNotYet = 0;
   let statusClosed = 0;
   let statusOpen = 0;
   let phaseDone = 0;
   let phasePlan = 0;
 
   projects.forEach((p) => {
-    if (p.sap === 'UP') sapUp++;
-    else if (p.sap === 'NY') sapNY++;
+    if (p.sap === 'Approval Release' || p.sap === 'UP') {
+      sapApprovalRelease++;
+    } else if (p.sap === 'Submit') {
+      sapSubmit++;
+    } else {
+      sapNotYet++;
+    }
 
     if (p.projectStatus === 'Closed') statusClosed++;
     else if (p.projectStatus === 'Open') statusOpen++;
@@ -48,8 +54,11 @@ export function calculateHeader2Metrics(projects: ProjectItem[]): Header2Metrics
   const phaseRemaining = Math.max(0, phasePlan - phaseDone);
 
   return {
-    sapUp,
-    sapNY,
+    sapUp: sapApprovalRelease,
+    sapNY: sapNotYet,
+    sapSubmit,
+    sapApprovalRelease,
+    sapNotYet,
     statusClosed,
     statusOpen,
     phaseDone,

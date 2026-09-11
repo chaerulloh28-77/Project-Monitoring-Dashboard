@@ -1,7 +1,7 @@
-export type SAPStatus = 'UP' | 'NY';
+export type SAPStatus = 'Not Yet' | 'Submit' | 'Approval Release' | 'UP' | 'NY';
 export type AreaType = 'Jabo 1' | 'Jabo 2' | 'Jabo 3';
 export type NetworkStatus = 'In Progress' | 'Done' | 'Teco Done' | 'NY Start' | 'Not Started';
-export type POStatus = 'RELEASED' | 'N/A' | 'Pending';
+export type POStatus = 'Not Yet' | 'Submit' | 'Approval' | 'Release' | 'RELEASED' | 'N/A' | 'Pending';
 export type WorkStatus = 'Done' | 'Progress' | 'Not Yet' | 'Half Taken';
 export type COActivityStatus = 'Done' | 'On Going' | 'Not Yet';
 export type COType = 'FO' | 'Coax' | 'Fo & Coax' | 'Completed' | 'On Plan';
@@ -15,6 +15,24 @@ export interface ProjectMaterial {
   panjangRelokasi?: number; // Panjang Relokasi (Meter)
   kebutuhanKabelFO?: number; // Total Kebutuhan Kabel FO (Meter)
   kebutuhanKabelCoax?: number; // Total Kebutuhan Kabel Coax (Meter)
+  // Handhole (HH)
+  hh60x60?: number;
+  hh80x80?: number;
+  hh100x100?: number;
+  hh110x110?: number;
+  hh120x120?: number;
+  // Handbox (HB)
+  hb60x60?: number;
+  hb80x80?: number;
+  hb100x100?: number;
+  hb110x110?: number;
+  hb120x120?: number;
+  // Manhole (MH)
+  mh60x60?: number;
+  mh80x80?: number;
+  mh100x100?: number;
+  mh110x110?: number;
+  mh120x120?: number;
   bcac0001Coax800?: number;
   bcac0002Coax500?: number;
   bcaf00001Fo96F?: number;
@@ -39,9 +57,12 @@ export interface ProjectItem {
   projectDescription: string;
   vendorName: string;
   sap: SAPStatus;
+  sapSubmitDate?: string; // Tanggal Submit SAP (YYYY-MM-DD atau DD/MM/YYYY)
+  sapReleaseDate?: string; // Tanggal Release SAP (YYYY-MM-DD atau DD/MM/YYYY)
   area: AreaType;
   networkActivityStatus: NetworkStatus;
   poStatus: POStatus;
+  poReleaseDate?: string; // Tanggal Release PO (YYYY-MM-DD atau DD/MM/YYYY)
   labourStatusSAP: WorkStatus;
   materialStatusSAP: WorkStatus;
   civilWork: WorkStatus;
@@ -59,6 +80,24 @@ export interface ProjectItem {
   panjangRelokasi?: number; // Manual input: Panjang Relokasi (Meter)
   kebutuhanKabelFO?: number; // Manual input: Kebutuhan Kabel FO (Meter)
   kebutuhanKabelCoax?: number; // Manual input: Kebutuhan Kabel Coax (Meter)
+  // Kebutuhan Handhole (HH)
+  hh60x60?: number;
+  hh80x80?: number;
+  hh100x100?: number;
+  hh110x110?: number;
+  hh120x120?: number;
+  // Kebutuhan Handbox (HB)
+  hb60x60?: number;
+  hb80x80?: number;
+  hb100x100?: number;
+  hb110x110?: number;
+  hb120x120?: number;
+  // Kebutuhan Manhole (MH)
+  mh60x60?: number;
+  mh80x80?: number;
+  mh100x100?: number;
+  mh110x110?: number;
+  mh120x120?: number;
   priority?: PriorityLevel; // Priority P1, P2, P3
   material?: ProjectMaterial;
   createdAt?: string;
@@ -75,8 +114,11 @@ export interface Header1Metrics {
 }
 
 export interface Header2Metrics {
-  sapUp: number;
-  sapNY: number;
+  sapUp: number; // Release / UP count
+  sapNY: number; // Not Yet count
+  sapSubmit?: number; // Submit count
+  sapApprovalRelease?: number; // Approval Release count
+  sapNotYet?: number; // Not Yet count
   statusClosed: number;
   statusOpen: number;
   phaseDone: number;
@@ -111,4 +153,5 @@ export interface FilterState {
   civilWork: string;
   cablePull: string;
   priority?: string;
+  poStatus?: string;
 }

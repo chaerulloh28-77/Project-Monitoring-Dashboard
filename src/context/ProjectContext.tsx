@@ -74,6 +74,27 @@ export interface ProjectContextType {
 
 const ProjectContext = createContext<ProjectContextType | undefined>(undefined);
 
+// Helper to migrate legacy SAP and PO status values
+function normalizeProjectItem(p: ProjectItem): ProjectItem {
+  let sap = p.sap;
+  if (sap === 'UP') sap = 'Approval Release';
+  else if (sap === 'NY') sap = 'Not Yet';
+
+  let poStatus = p.poStatus;
+  if (poStatus === 'RELEASED') poStatus = 'Release';
+  else if (poStatus === 'N/A') poStatus = 'Not Yet';
+  else if (poStatus === 'Pending') poStatus = 'Submit';
+
+  return {
+    ...p,
+    sap: (sap as any) || 'Not Yet',
+    poStatus: (poStatus as any) || 'Not Yet',
+    sapSubmitDate: p.sapSubmitDate || '',
+    sapReleaseDate: p.sapReleaseDate || '',
+    poReleaseDate: p.poReleaseDate || ''
+  };
+}
+
 export const ProjectProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
   // 1. Single Source of Truth: Central projects state
   const [projects, setProjects] = useState<ProjectItem[]>(() => {
@@ -82,13 +103,13 @@ export const ProjectProvider: React.FC<{ children: ReactNode }> = ({ children })
       if (saved) {
         const parsed = JSON.parse(saved);
         if (Array.isArray(parsed) && parsed.length > 0) {
-          return parsed;
+          return parsed.map(normalizeProjectItem);
         }
       }
     } catch (e) {
       console.warn('Failed to parse saved projects from localStorage:', e);
     }
-    return INITIAL_PROJECTS;
+    return INITIAL_PROJECTS.map(normalizeProjectItem);
   });
 
   // Automatically synchronize with local storage on any state change
@@ -115,7 +136,8 @@ export const ProjectProvider: React.FC<{ children: ReactNode }> = ({ children })
     vendor: '',
     civilWork: '',
     cablePull: '',
-    priority: ''
+    priority: '',
+    poStatus: ''
   });
 
   // 4. Selection state

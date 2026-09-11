@@ -131,3 +131,94 @@ export function formatCableLength(meters: number): string {
   }
   return `${meters.toLocaleString('id-ID')} m`;
 }
+
+export interface ChamberItemDef {
+  key: string;
+  label: string;
+  category: 'HH' | 'HB' | 'MH';
+  size: string;
+}
+
+export const HH_ITEMS: ChamberItemDef[] = [
+  { key: 'hh60x60', label: 'HH 60x60', category: 'HH', size: '60x60' },
+  { key: 'hh80x80', label: 'HH 80x80', category: 'HH', size: '80x80' },
+  { key: 'hh100x100', label: 'HH 100x100', category: 'HH', size: '100x100' },
+  { key: 'hh110x110', label: 'HH 110x110', category: 'HH', size: '110x110' },
+  { key: 'hh120x120', label: 'HH 120x120', category: 'HH', size: '120x120' }
+];
+
+export const HB_ITEMS: ChamberItemDef[] = [
+  { key: 'hb60x60', label: 'HB 60x60', category: 'HB', size: '60x60' },
+  { key: 'hb80x80', label: 'HB 80x80', category: 'HB', size: '80x80' },
+  { key: 'hb100x100', label: 'HB 100x100', category: 'HB', size: '100x100' },
+  { key: 'hb110x110', label: 'HB 110x110', category: 'HB', size: '110x110' },
+  { key: 'hb120x120', label: 'HB 120x120', category: 'HB', size: '120x120' }
+];
+
+export const MH_ITEMS: ChamberItemDef[] = [
+  { key: 'mh60x60', label: 'MH 60x60', category: 'MH', size: '60x60' },
+  { key: 'mh80x80', label: 'MH 80x80', category: 'MH', size: '80x80' },
+  { key: 'mh100x100', label: 'MH 100x100', category: 'MH', size: '100x100' },
+  { key: 'mh110x110', label: 'MH 110x110', category: 'MH', size: '110x110' },
+  { key: 'mh120x120', label: 'MH 120x120', category: 'MH', size: '120x120' }
+];
+
+export const ALL_CHAMBER_ITEMS: ChamberItemDef[] = [
+  ...HH_ITEMS,
+  ...HB_ITEMS,
+  ...MH_ITEMS
+];
+
+/**
+ * Mengambil kuantitas suatu tipe chamber (HH/HB/MH) dari project atau material
+ */
+export function getChamberQuantity(project?: ProjectItem | ProjectMaterial | null, key?: string): number {
+  if (!project || !key) return 0;
+  const p = project as any;
+  if (typeof p[key] === 'number' && !isNaN(p[key])) {
+    return p[key];
+  }
+  if (p.material && typeof p.material[key] === 'number' && !isNaN(p.material[key])) {
+    return p.material[key];
+  }
+  return 0;
+}
+
+/**
+ * Total Handhole (HH)
+ */
+export function getTotalHH(project?: ProjectItem | ProjectMaterial | null): number {
+  return HH_ITEMS.reduce((sum, item) => sum + getChamberQuantity(project, item.key), 0);
+}
+
+/**
+ * Total Handbox (HB)
+ */
+export function getTotalHB(project?: ProjectItem | ProjectMaterial | null): number {
+  return HB_ITEMS.reduce((sum, item) => sum + getChamberQuantity(project, item.key), 0);
+}
+
+/**
+ * Total Manhole (MH)
+ */
+export function getTotalMH(project?: ProjectItem | ProjectMaterial | null): number {
+  return MH_ITEMS.reduce((sum, item) => sum + getChamberQuantity(project, item.key), 0);
+}
+
+/**
+ * Total seluruh Chamber (HH + HB + MH)
+ */
+export function getTotalChambers(project?: ProjectItem | ProjectMaterial | null): number {
+  return getTotalHH(project) + getTotalHB(project) + getTotalMH(project);
+}
+
+/**
+ * Mengembalikan daftar chamber yang kuantitasnya > 0
+ */
+export function getActiveChambersList(project?: ProjectItem | ProjectMaterial | null): { item: ChamberItemDef; qty: number }[] {
+  return ALL_CHAMBER_ITEMS.map((item) => ({
+    item,
+    qty: getChamberQuantity(project, item.key)
+  })).filter((x) => x.qty > 0);
+}
+

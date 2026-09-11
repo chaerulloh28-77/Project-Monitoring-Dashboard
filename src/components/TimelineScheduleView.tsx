@@ -793,13 +793,15 @@ export const TimelineScheduleView: FC<TimelineScheduleViewProps> = ({
                               </div>
                               <div>
                                 <span>Status SAP:</span>{' '}
-                                <strong className={p.sap === 'UP' ? 'text-emerald-300' : 'text-amber-300'}>
-                                  {p.sap}
+                                <strong className={p.sap === 'Approval Release' || p.sap === 'UP' ? 'text-emerald-300' : p.sap === 'Submit' ? 'text-blue-300' : 'text-amber-300'}>
+                                  {p.sap || 'Not Yet'}
                                 </strong>
                               </div>
                               <div>
-                                <span>Civil Work:</span>{' '}
-                                <strong className="text-slate-200">{p.civilWork || 'Not Yet'}</strong>
+                                <span>PO Status:</span>{' '}
+                                <strong className={p.poStatus === 'Release' || p.poStatus === 'RELEASED' ? 'text-emerald-300' : p.poStatus === 'Approval' ? 'text-purple-300' : p.poStatus === 'Submit' ? 'text-blue-300' : 'text-slate-300'}>
+                                  {p.poStatus || 'Not Yet'}
+                                </strong>
                               </div>
                             </div>
                           </div>

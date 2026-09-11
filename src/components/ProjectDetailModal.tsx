@@ -15,7 +15,8 @@ import {
   Ruler,
   Zap,
   Flame,
-  TrendingUp
+  TrendingUp,
+  Box
 } from 'lucide-react';
 import { ProjectItem } from '../types';
 import {
@@ -24,10 +25,18 @@ import {
   getKebutuhanKabelCoax,
   getTotalKebutuhanKabel,
   getTotalClosures,
-  formatCableLength
+  formatCableLength,
+  getTotalHH,
+  getTotalHB,
+  getTotalMH,
+  getTotalChambers,
+  HH_ITEMS,
+  HB_ITEMS,
+  MH_ITEMS,
+  getChamberQuantity
 } from '../utils/materialUtils';
 import { calculateProjectPriority } from '../utils/priorityUtils';
-import { getProjectDatelineInfo } from '../utils/dateUtils';
+import { getProjectDatelineInfo, formatDisplayDate } from '../utils/dateUtils';
 import { getProgressConstruction, getProgressColorStyles } from '../utils/constructionUtils';
 
 interface ProjectDetailModalProps {
@@ -60,6 +69,10 @@ export const ProjectDetailModal: FC<ProjectDetailModalProps> = ({
   const kabelCoax = getKebutuhanKabelCoax(project);
   const totalKabel = getTotalKebutuhanKabel(project);
   const totalClosures = getTotalClosures(project.material);
+  const totalHH = getTotalHH(project);
+  const totalHB = getTotalHB(project);
+  const totalMH = getTotalMH(project);
+  const totalAllChambers = getTotalChambers(project);
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm overflow-y-auto">
@@ -135,15 +148,17 @@ export const ProjectDetailModal: FC<ProjectDetailModalProps> = ({
             {/* SAP & Status info */}
             <div className="p-3 bg-slate-950/80 rounded-xl border border-emerald-900/40">
               <span className="text-[10px] text-emerald-400 font-semibold block uppercase">SAP & Status</span>
-              <div className="flex items-center gap-1.5 mt-1">
+              <div className="flex items-center gap-1.5 mt-1 flex-wrap">
                 <span
                   className={`px-2 py-0.5 rounded text-xs font-bold ${
-                    project.sap === 'UP'
-                      ? 'bg-emerald-500/20 text-emerald-300'
-                      : 'bg-amber-500/20 text-amber-300'
+                    project.sap === 'Approval Release' || project.sap === 'UP'
+                      ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
+                      : project.sap === 'Submit'
+                      ? 'bg-blue-500/20 text-blue-300 border border-blue-500/30'
+                      : 'bg-amber-500/20 text-amber-300 border border-amber-500/30'
                   }`}
                 >
-                  SAP {project.sap}
+                  SAP: {project.sap || 'Not Yet'}
                 </span>
                 <span className="text-xs text-slate-300 font-medium">({project.projectStatus})</span>
               </div>
@@ -315,6 +330,84 @@ export const ProjectDetailModal: FC<ProjectDetailModalProps> = ({
                 </span>
               </div>
             </div>
+
+            {/* Chamber & Pit Requirements (HH, HB, MH) */}
+            <div className="pt-3 border-t border-slate-800/80 space-y-2">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-1.5 text-xs font-bold text-slate-200">
+                  <Box className="w-3.5 h-3.5 text-cyan-400" />
+                  <span>Kebutuhan Handhole (HH), Handbox (HB) & Manhole (MH)</span>
+                </div>
+                <div className="text-[11px] font-mono text-slate-400">
+                  Total Pit/Chamber: <b className="text-cyan-300">{totalAllChambers}</b> unit
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
+                {/* HH */}
+                <div className="p-2.5 bg-slate-900/80 rounded-xl border border-blue-500/20">
+                  <div className="flex items-center justify-between mb-1.5">
+                    <span className="text-[11px] font-bold text-blue-300">Handhole (HH)</span>
+                    <span className="text-[10px] font-mono text-blue-400 font-bold">{totalHH} unit</span>
+                  </div>
+                  <div className="space-y-1 text-[10px] font-mono">
+                    {HH_ITEMS.map((item) => {
+                      const qty = getChamberQuantity(project, item.key);
+                      return (
+                        <div key={item.key} className="flex justify-between py-0.5 border-b border-slate-800/60 last:border-0">
+                          <span className="text-slate-400 font-sans">{item.label}</span>
+                          <span className={qty > 0 ? 'text-white font-bold' : 'text-slate-600'}>
+                            {qty} unit
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* HB */}
+                <div className="p-2.5 bg-slate-900/80 rounded-xl border border-amber-500/20">
+                  <div className="flex items-center justify-between mb-1.5">
+                    <span className="text-[11px] font-bold text-amber-300">Handbox (HB)</span>
+                    <span className="text-[10px] font-mono text-amber-400 font-bold">{totalHB} unit</span>
+                  </div>
+                  <div className="space-y-1 text-[10px] font-mono">
+                    {HB_ITEMS.map((item) => {
+                      const qty = getChamberQuantity(project, item.key);
+                      return (
+                        <div key={item.key} className="flex justify-between py-0.5 border-b border-slate-800/60 last:border-0">
+                          <span className="text-slate-400 font-sans">{item.label}</span>
+                          <span className={qty > 0 ? 'text-white font-bold' : 'text-slate-600'}>
+                            {qty} unit
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* MH */}
+                <div className="p-2.5 bg-slate-900/80 rounded-xl border border-emerald-500/20">
+                  <div className="flex items-center justify-between mb-1.5">
+                    <span className="text-[11px] font-bold text-emerald-300">Manhole (MH)</span>
+                    <span className="text-[10px] font-mono text-emerald-400 font-bold">{totalMH} unit</span>
+                  </div>
+                  <div className="space-y-1 text-[10px] font-mono">
+                    {MH_ITEMS.map((item) => {
+                      const qty = getChamberQuantity(project, item.key);
+                      return (
+                        <div key={item.key} className="flex justify-between py-0.5 border-b border-slate-800/60 last:border-0">
+                          <span className="text-slate-400 font-sans">{item.label}</span>
+                          <span className={qty > 0 ? 'text-white font-bold' : 'text-slate-600'}>
+                            {qty} unit
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+            </div>
           </div>
 
           {/* Section 1: Detailed Overview Table */}
@@ -329,9 +422,62 @@ export const ProjectDetailModal: FC<ProjectDetailModalProps> = ({
                   <span className="text-slate-400">Nama Vendor:</span>
                   <span className="font-semibold text-slate-200">{project.vendorName || '-'}</span>
                 </div>
-                <div className="flex justify-between py-1 border-b border-slate-800">
+                <div className="flex items-center justify-between py-1 border-b border-slate-800">
                   <span className="text-slate-400">PO Status:</span>
-                  <span className="font-semibold text-blue-400">{project.poStatus || '-'}</span>
+                  <span
+                    className={`px-2 py-0.5 rounded text-xs font-bold ${
+                      project.poStatus === 'Release' || project.poStatus === 'RELEASED'
+                        ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
+                        : project.poStatus === 'Approval'
+                        ? 'bg-purple-500/20 text-purple-300 border border-purple-500/30'
+                        : project.poStatus === 'Submit'
+                        ? 'bg-blue-500/20 text-blue-300 border border-blue-500/30'
+                        : 'bg-amber-500/20 text-amber-300 border border-amber-500/30'
+                    }`}
+                  >
+                    {project.poStatus || 'Not Yet'}
+                  </span>
+                </div>
+                <div className="flex justify-between py-1 border-b border-slate-800">
+                  <span className="text-slate-400 flex items-center gap-1">
+                    <Calendar className="w-3 h-3 text-emerald-400" />
+                    Release PO (Kalender):
+                  </span>
+                  <span className="font-mono font-semibold text-emerald-300">
+                    {formatDisplayDate(project.poReleaseDate)}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between py-1 border-b border-slate-800">
+                  <span className="text-slate-400">SAP Status:</span>
+                  <span
+                    className={`px-2 py-0.5 rounded text-xs font-bold ${
+                      project.sap === 'Approval Release' || project.sap === 'UP'
+                        ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
+                        : project.sap === 'Submit'
+                        ? 'bg-blue-500/20 text-blue-300 border border-blue-500/30'
+                        : 'bg-amber-500/20 text-amber-300 border border-amber-500/30'
+                    }`}
+                  >
+                    {project.sap || 'Not Yet'}
+                  </span>
+                </div>
+                <div className="flex justify-between py-1 border-b border-slate-800">
+                  <span className="text-slate-400 flex items-center gap-1">
+                    <Calendar className="w-3 h-3 text-cyan-400" />
+                    Submit SAP (Kalender):
+                  </span>
+                  <span className="font-mono font-semibold text-cyan-300">
+                    {formatDisplayDate(project.sapSubmitDate)}
+                  </span>
+                </div>
+                <div className="flex justify-between py-1 border-b border-slate-800">
+                  <span className="text-slate-400 flex items-center gap-1">
+                    <Calendar className="w-3 h-3 text-emerald-400" />
+                    Release SAP (Kalender):
+                  </span>
+                  <span className="font-mono font-semibold text-emerald-300">
+                    {formatDisplayDate(project.sapReleaseDate)}
+                  </span>
                 </div>
                 <div className="flex justify-between py-1 border-b border-slate-800">
                   <span className="text-slate-400">Labour Status SAP:</span>

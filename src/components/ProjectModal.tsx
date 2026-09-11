@@ -12,7 +12,8 @@ import {
   ChevronDown,
   ChevronUp,
   Ruler,
-  TrendingUp
+  TrendingUp,
+  Box
 } from 'lucide-react';
 import {
   ProjectItem,
@@ -31,7 +32,14 @@ import {
   getKebutuhanKabelFO,
   getKebutuhanKabelCoax,
   calculateFOCoresBreakdown,
-  calculateCoaxBreakdown
+  calculateCoaxBreakdown,
+  HH_ITEMS,
+  HB_ITEMS,
+  MH_ITEMS,
+  getTotalHH,
+  getTotalHB,
+  getTotalMH,
+  getTotalChambers
 } from '../utils/materialUtils';
 import {
   getProgressConstruction,
@@ -57,10 +65,13 @@ export const ProjectModal: FC<ProjectModalProps> = ({
     projectDefinition: '',
     projectDescription: '',
     vendorName: '',
-    sap: 'UP',
+    sap: 'Not Yet',
+    sapSubmitDate: '',
+    sapReleaseDate: '',
     area: 'Jabo 1',
     networkActivityStatus: 'In Progress',
-    poStatus: 'RELEASED',
+    poStatus: 'Not Yet',
+    poReleaseDate: '',
     labourStatusSAP: 'Done',
     materialStatusSAP: 'Done',
     civilWork: 'Progress',
@@ -77,7 +88,25 @@ export const ProjectModal: FC<ProjectModalProps> = ({
     updateRemarks: '',
     panjangRelokasi: 0,
     kebutuhanKabelFO: 0,
-    kebutuhanKabelCoax: 0
+    kebutuhanKabelCoax: 0,
+    // Handhole (HH)
+    hh60x60: 0,
+    hh80x80: 0,
+    hh100x100: 0,
+    hh110x110: 0,
+    hh120x120: 0,
+    // Handbox (HB)
+    hb60x60: 0,
+    hb80x80: 0,
+    hb100x100: 0,
+    hb110x110: 0,
+    hb120x120: 0,
+    // Manhole (MH)
+    mh60x60: 0,
+    mh80x80: 0,
+    mh100x100: 0,
+    mh110x110: 0,
+    mh120x120: 0
   });
 
   // State for material breakdown details
@@ -88,6 +117,21 @@ export const ProjectModal: FC<ProjectModalProps> = ({
     panjangRelokasi: 0,
     kebutuhanKabelFO: 0,
     kebutuhanKabelCoax: 0,
+    hh60x60: 0,
+    hh80x80: 0,
+    hh100x100: 0,
+    hh110x110: 0,
+    hh120x120: 0,
+    hb60x60: 0,
+    hb80x80: 0,
+    hb100x100: 0,
+    hb110x110: 0,
+    hb120x120: 0,
+    mh60x60: 0,
+    mh80x80: 0,
+    mh100x100: 0,
+    mh110x110: 0,
+    mh120x120: 0,
     bcac0001Coax800: 0,
     bcac0002Coax500: 0,
     bcaf00001Fo96F: 0,
@@ -117,13 +161,45 @@ export const ProjectModal: FC<ProjectModalProps> = ({
       const pCoax = getKebutuhanKabelCoax(initialProject);
       const pProgress = getProgressConstruction(initialProject);
 
+      const pHH = {
+        hh60x60: initialProject.hh60x60 ?? initialProject.material?.hh60x60 ?? 0,
+        hh80x80: initialProject.hh80x80 ?? initialProject.material?.hh80x80 ?? 0,
+        hh100x100: initialProject.hh100x100 ?? initialProject.material?.hh100x100 ?? 0,
+        hh110x110: initialProject.hh110x110 ?? initialProject.material?.hh110x110 ?? 0,
+        hh120x120: initialProject.hh120x120 ?? initialProject.material?.hh120x120 ?? 0,
+      };
+
+      const pHB = {
+        hb60x60: initialProject.hb60x60 ?? initialProject.material?.hb60x60 ?? 0,
+        hb80x80: initialProject.hb80x80 ?? initialProject.material?.hb80x80 ?? 0,
+        hb100x100: initialProject.hb100x100 ?? initialProject.material?.hb100x100 ?? 0,
+        hb110x110: initialProject.hb110x110 ?? initialProject.material?.hb110x110 ?? 0,
+        hb120x120: initialProject.hb120x120 ?? initialProject.material?.hb120x120 ?? 0,
+      };
+
+      const pMH = {
+        mh60x60: initialProject.mh60x60 ?? initialProject.material?.mh60x60 ?? 0,
+        mh80x80: initialProject.mh80x80 ?? initialProject.material?.mh80x80 ?? 0,
+        mh100x100: initialProject.mh100x100 ?? initialProject.material?.mh100x100 ?? 0,
+        mh110x110: initialProject.mh110x110 ?? initialProject.material?.mh110x110 ?? 0,
+        mh120x120: initialProject.mh120x120 ?? initialProject.material?.mh120x120 ?? 0,
+      };
+
       setFormData({
         ...initialProject,
+        sap: initialProject.sap || 'Not Yet',
+        sapSubmitDate: initialProject.sapSubmitDate || '',
+        sapReleaseDate: initialProject.sapReleaseDate || '',
+        poStatus: initialProject.poStatus || 'Not Yet',
+        poReleaseDate: initialProject.poReleaseDate || '',
         progressConstruction: pProgress,
         civilWork: initialProject.civilWork || getConstructionStatusFromProgress(pProgress),
         panjangRelokasi: pPanjang,
         kebutuhanKabelFO: pFO,
-        kebutuhanKabelCoax: pCoax
+        kebutuhanKabelCoax: pCoax,
+        ...pHH,
+        ...pHB,
+        ...pMH
       });
 
       if (initialProject.material) {
@@ -131,7 +207,10 @@ export const ProjectModal: FC<ProjectModalProps> = ({
           ...initialProject.material,
           panjangRelokasi: pPanjang,
           kebutuhanKabelFO: pFO,
-          kebutuhanKabelCoax: pCoax
+          kebutuhanKabelCoax: pCoax,
+          ...pHH,
+          ...pHB,
+          ...pMH
         });
       } else {
         setMaterialData({
@@ -140,7 +219,10 @@ export const ProjectModal: FC<ProjectModalProps> = ({
           materialAllocation: 'WH CKT',
           panjangRelokasi: pPanjang,
           kebutuhanKabelFO: pFO,
-          kebutuhanKabelCoax: pCoax
+          kebutuhanKabelCoax: pCoax,
+          ...pHH,
+          ...pHB,
+          ...pMH
         });
       }
     } else {
@@ -149,10 +231,13 @@ export const ProjectModal: FC<ProjectModalProps> = ({
         projectDefinition: '',
         projectDescription: '',
         vendorName: '',
-        sap: 'UP',
+        sap: 'Not Yet',
+        sapSubmitDate: '',
+        sapReleaseDate: '',
         area: 'Jabo 1',
         networkActivityStatus: 'In Progress',
-        poStatus: 'RELEASED',
+        poStatus: 'Not Yet',
+        poReleaseDate: '',
         labourStatusSAP: 'Done',
         materialStatusSAP: 'Done',
         civilWork: 'Progress',
@@ -169,7 +254,22 @@ export const ProjectModal: FC<ProjectModalProps> = ({
         updateRemarks: '',
         panjangRelokasi: 0,
         kebutuhanKabelFO: 0,
-        kebutuhanKabelCoax: 0
+        kebutuhanKabelCoax: 0,
+        hh60x60: 0,
+        hh80x80: 0,
+        hh100x100: 0,
+        hh110x110: 0,
+        hh120x120: 0,
+        hb60x60: 0,
+        hb80x80: 0,
+        hb100x100: 0,
+        hb110x110: 0,
+        hb120x120: 0,
+        mh60x60: 0,
+        mh80x80: 0,
+        mh100x100: 0,
+        mh110x110: 0,
+        mh120x120: 0
       });
 
       setMaterialData({
@@ -178,7 +278,22 @@ export const ProjectModal: FC<ProjectModalProps> = ({
         materialAllocation: 'WH CKT',
         panjangRelokasi: 0,
         kebutuhanKabelFO: 0,
-        kebutuhanKabelCoax: 0
+        kebutuhanKabelCoax: 0,
+        hh60x60: 0,
+        hh80x80: 0,
+        hh100x100: 0,
+        hh110x110: 0,
+        hh120x120: 0,
+        hb60x60: 0,
+        hb80x80: 0,
+        hb100x100: 0,
+        hb110x110: 0,
+        hb120x120: 0,
+        mh60x60: 0,
+        mh80x80: 0,
+        mh100x100: 0,
+        mh110x110: 0,
+        mh120x120: 0
       });
     }
     setError('');
@@ -226,6 +341,12 @@ export const ProjectModal: FC<ProjectModalProps> = ({
     setMaterialData((prev) => ({ ...prev, kebutuhanKabelCoax: safeVal }));
   };
 
+  const handleChamberChange = (key: string, val: number) => {
+    const safeVal = Math.max(0, isNaN(val) ? 0 : Math.round(val));
+    setFormData((prev) => ({ ...prev, [key]: safeVal }));
+    setMaterialData((prev) => ({ ...prev, [key]: safeVal }));
+  };
+
   const handleCoreChange = (key: keyof ProjectMaterial, val: number) => {
     const safeVal = Math.max(0, val);
     const updated = { ...materialData, [key]: safeVal };
@@ -268,11 +389,32 @@ export const ProjectModal: FC<ProjectModalProps> = ({
     const finalProgress = getProgressConstruction(formData);
     const finalCivilWork = (formData.civilWork as WorkStatus) || getConstructionStatusFromProgress(finalProgress);
 
+    const chamberValues = {
+      hh60x60: Number(formData.hh60x60) || 0,
+      hh80x80: Number(formData.hh80x80) || 0,
+      hh100x100: Number(formData.hh100x100) || 0,
+      hh110x110: Number(formData.hh110x110) || 0,
+      hh120x120: Number(formData.hh120x120) || 0,
+
+      hb60x60: Number(formData.hb60x60) || 0,
+      hb80x80: Number(formData.hb80x80) || 0,
+      hb100x100: Number(formData.hb100x100) || 0,
+      hb110x110: Number(formData.hb110x110) || 0,
+      hb120x120: Number(formData.hb120x120) || 0,
+
+      mh60x60: Number(formData.mh60x60) || 0,
+      mh80x80: Number(formData.mh80x80) || 0,
+      mh100x100: Number(formData.mh100x100) || 0,
+      mh110x110: Number(formData.mh110x110) || 0,
+      mh120x120: Number(formData.mh120x120) || 0
+    };
+
     const mergedMaterial: ProjectMaterial = {
       ...materialData,
       panjangRelokasi: finalPanjang,
       kebutuhanKabelFO: finalFO,
-      kebutuhanKabelCoax: finalCoax
+      kebutuhanKabelCoax: finalCoax,
+      ...chamberValues
     };
 
     const payload: ProjectItem = {
@@ -280,10 +422,13 @@ export const ProjectModal: FC<ProjectModalProps> = ({
       projectDefinition: finalDef,
       projectDescription: finalDescription,
       vendorName: formData.vendorName || 'Unknown Vendor',
-      sap: (formData.sap as SAPStatus) || 'UP',
+      sap: (formData.sap as SAPStatus) || 'Not Yet',
+      sapSubmitDate: formData.sapSubmitDate || undefined,
+      sapReleaseDate: formData.sapReleaseDate || undefined,
       area: (formData.area as AreaType) || 'Jabo 1',
       networkActivityStatus: (formData.networkActivityStatus as NetworkStatus) || 'In Progress',
-      poStatus: (formData.poStatus as POStatus) || 'RELEASED',
+      poStatus: (formData.poStatus as POStatus) || 'Not Yet',
+      poReleaseDate: formData.poReleaseDate || undefined,
       labourStatusSAP: (formData.labourStatusSAP as WorkStatus) || 'Done',
       materialStatusSAP: (formData.materialStatusSAP as WorkStatus) || 'Done',
       civilWork: finalCivilWork,
@@ -301,6 +446,7 @@ export const ProjectModal: FC<ProjectModalProps> = ({
       panjangRelokasi: finalPanjang,
       kebutuhanKabelFO: finalFO,
       kebutuhanKabelCoax: finalCoax,
+      ...chamberValues,
       material: mergedMaterial,
       updatedAt: new Date().toISOString()
     };
@@ -313,6 +459,10 @@ export const ProjectModal: FC<ProjectModalProps> = ({
   const currentFO = Number(formData.kebutuhanKabelFO) || 0;
   const currentCoax = Number(formData.kebutuhanKabelCoax) || 0;
   const currentTotalCable = currentFO + currentCoax;
+  const totalHH = getTotalHH(formData);
+  const totalHB = getTotalHB(formData);
+  const totalMH = getTotalMH(formData);
+  const totalAllChambers = getTotalChambers(formData);
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm overflow-y-auto">
@@ -436,7 +586,7 @@ export const ProjectModal: FC<ProjectModalProps> = ({
 
           {/* Section 3: PANJANG RELOKASI, KEBUTUHAN KABEL FO & COAX (MANUAL INPUT) */}
           <div className="pt-3 border-t border-slate-800 bg-slate-950/60 p-4 rounded-2xl border border-indigo-500/30 space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2 border-b border-slate-800/80">
               <div className="flex items-center gap-2">
                 <div className="p-2 rounded-xl bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">
                   <Ruler className="w-4 h-4" />
@@ -446,17 +596,31 @@ export const ProjectModal: FC<ProjectModalProps> = ({
                     2. Panjang Relokasi & Kebutuhan Kabel (Input Manual)
                   </h4>
                   <p className="text-[11px] text-slate-400">
-                    Masukkan panjang jalur relokasi dan total kebutuhan kabel FO serta Coax
+                    Masukkan panjang jalur relokasi, total kabel, serta kebutuhan Handhole (HH), Handbox (HB), dan Manhole (MH)
                   </p>
                 </div>
               </div>
 
-              {/* Total Kabel Quick Pill */}
-              <div className="flex items-center gap-2 bg-slate-900 px-3 py-1.5 rounded-xl border border-slate-800">
-                <span className="text-[11px] text-slate-400">Total Kabel:</span>
-                <span className="text-xs font-black text-indigo-400">
-                  {currentTotalCable.toLocaleString()} m
-                </span>
+              {/* Total Summary Quick Pills */}
+              <div className="flex flex-wrap items-center gap-1.5">
+                <div className="flex items-center gap-1.5 bg-slate-900 px-2.5 py-1 rounded-xl border border-slate-800">
+                  <span className="text-[10px] text-slate-400">Total Kabel:</span>
+                  <span className="text-xs font-black text-indigo-400 font-mono">
+                    {currentTotalCable.toLocaleString()} m
+                  </span>
+                </div>
+                <div className="flex items-center gap-1.5 bg-slate-900 px-2.5 py-1 rounded-xl border border-blue-900/50">
+                  <span className="text-[10px] text-blue-300">Total HH:</span>
+                  <span className="text-xs font-bold text-blue-400 font-mono">{totalHH} unit</span>
+                </div>
+                <div className="flex items-center gap-1.5 bg-slate-900 px-2.5 py-1 rounded-xl border border-amber-900/50">
+                  <span className="text-[10px] text-amber-300">Total HB:</span>
+                  <span className="text-xs font-bold text-amber-400 font-mono">{totalHB} unit</span>
+                </div>
+                <div className="flex items-center gap-1.5 bg-slate-900 px-2.5 py-1 rounded-xl border border-emerald-900/50">
+                  <span className="text-[10px] text-emerald-300">Total MH:</span>
+                  <span className="text-xs font-bold text-emerald-400 font-mono">{totalMH} unit</span>
+                </div>
               </div>
             </div>
 
@@ -549,6 +713,150 @@ export const ProjectModal: FC<ProjectModalProps> = ({
                 <span className="text-[10px] text-slate-400 mt-1 block">
                   Total kabel Coaxial (jika ada pekerjaan Coax)
                 </span>
+              </div>
+            </div>
+
+            {/* KEBUTUHAN PIT & CHAMBER (HANDHOLE, HANDBOX, MANHOLE) */}
+            <div className="pt-3 border-t border-slate-800/80 space-y-3">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5">
+                <div className="flex items-center gap-2">
+                  <div className="p-1.5 rounded-lg bg-cyan-500/10 text-cyan-400 border border-cyan-500/20">
+                    <Box className="w-3.5 h-3.5" />
+                  </div>
+                  <div>
+                    <h5 className="text-xs font-bold text-slate-200">
+                      Kebutuhan Handhole (HH), Handbox (HB) & Manhole (MH)
+                    </h5>
+                    <p className="text-[10px] text-slate-400">
+                      Input kebutuhan bak kontrol, chamber rute, dan manhole relokasi (satuan: unit)
+                    </p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-2 text-xs font-mono">
+                  <span className="px-2.5 py-0.5 rounded-md bg-slate-800 text-slate-300 text-[11px]">
+                    Total Pit/Chamber: <strong className="text-cyan-300">{totalAllChambers}</strong> unit
+                  </span>
+                </div>
+              </div>
+
+              {/* 3 Categories: HH, HB, MH */}
+              <div className="space-y-3">
+                {/* 1. Kebutuhan Handhole (HH) */}
+                <div className="p-3 bg-slate-900/80 rounded-xl border border-blue-500/20 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] font-bold text-blue-300 uppercase tracking-wider flex items-center gap-1.5">
+                      <span className="w-2 h-2 rounded-full bg-blue-400"></span>
+                      Kebutuhan Handhole (HH)
+                    </span>
+                    <span className="text-[10px] text-slate-400 font-mono">
+                      Subtotal HH: <b className="text-blue-300">{totalHH}</b> unit
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+                    {HH_ITEMS.map((item) => (
+                      <div
+                        key={item.key}
+                        className="p-2 bg-slate-950/90 rounded-lg border border-slate-800 focus-within:border-blue-500 transition"
+                      >
+                        <label className="text-[10px] font-semibold text-slate-300 block truncate" title={item.label}>
+                          {item.label}
+                        </label>
+                        <div className="relative mt-1">
+                          <input
+                            type="number"
+                            min="0"
+                            step="1"
+                            value={(formData as any)[item.key] ?? 0}
+                            onChange={(e) => handleChamberChange(item.key, Number(e.target.value))}
+                            placeholder="0"
+                            className="w-full pr-7 pl-2 py-1 bg-slate-900 border border-slate-700/80 rounded-md text-xs font-bold text-white focus:outline-none focus:border-blue-400 font-mono text-center sm:text-left"
+                          />
+                          <span className="absolute right-1.5 top-1/2 -translate-y-1/2 text-[10px] text-slate-400 font-normal">
+                            unit
+                          </span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                {/* 2. Kebutuhan Handbox (HB) */}
+                <div className="p-3 bg-slate-900/80 rounded-xl border border-amber-500/20 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] font-bold text-amber-300 uppercase tracking-wider flex items-center gap-1.5">
+                      <span className="w-2 h-2 rounded-full bg-amber-400"></span>
+                      Kebutuhan Handbox (HB)
+                    </span>
+                    <span className="text-[10px] text-slate-400 font-mono">
+                      Subtotal HB: <b className="text-amber-300">{totalHB}</b> unit
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+                    {HB_ITEMS.map((item) => (
+                      <div
+                        key={item.key}
+                        className="p-2 bg-slate-950/90 rounded-lg border border-slate-800 focus-within:border-amber-500 transition"
+                      >
+                        <label className="text-[10px] font-semibold text-slate-300 block truncate" title={item.label}>
+                          {item.label}
+                        </label>
+                        <div className="relative mt-1">
+                          <input
+                            type="number"
+                            min="0"
+                            step="1"
+                            value={(formData as any)[item.key] ?? 0}
+                            onChange={(e) => handleChamberChange(item.key, Number(e.target.value))}
+                            placeholder="0"
+                            className="w-full pr-7 pl-2 py-1 bg-slate-900 border border-slate-700/80 rounded-md text-xs font-bold text-white focus:outline-none focus:border-amber-400 font-mono text-center sm:text-left"
+                          />
+                          <span className="absolute right-1.5 top-1/2 -translate-y-1/2 text-[10px] text-slate-400 font-normal">
+                            unit
+                          </span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                {/* 3. Kebutuhan Manhole (MH) */}
+                <div className="p-3 bg-slate-900/80 rounded-xl border border-emerald-500/20 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] font-bold text-emerald-300 uppercase tracking-wider flex items-center gap-1.5">
+                      <span className="w-2 h-2 rounded-full bg-emerald-400"></span>
+                      Kebutuhan Manhole (MH)
+                    </span>
+                    <span className="text-[10px] text-slate-400 font-mono">
+                      Subtotal MH: <b className="text-emerald-300">{totalMH}</b> unit
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+                    {MH_ITEMS.map((item) => (
+                      <div
+                        key={item.key}
+                        className="p-2 bg-slate-950/90 rounded-lg border border-slate-800 focus-within:border-emerald-500 transition"
+                      >
+                        <label className="text-[10px] font-semibold text-slate-300 block truncate" title={item.label}>
+                          {item.label}
+                        </label>
+                        <div className="relative mt-1">
+                          <input
+                            type="number"
+                            min="0"
+                            step="1"
+                            value={(formData as any)[item.key] ?? 0}
+                            onChange={(e) => handleChamberChange(item.key, Number(e.target.value))}
+                            placeholder="0"
+                            className="w-full pr-7 pl-2 py-1 bg-slate-900 border border-slate-700/80 rounded-md text-xs font-bold text-white focus:outline-none focus:border-emerald-400 font-mono text-center sm:text-left"
+                          />
+                          <span className="absolute right-1.5 top-1/2 -translate-y-1/2 text-[10px] text-slate-400 font-normal">
+                            unit
+                          </span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
               </div>
             </div>
 
@@ -700,21 +1008,48 @@ export const ProjectModal: FC<ProjectModalProps> = ({
           {/* Section 4: SAP Status & Phase FO */}
           <div className="pt-2 border-t border-slate-800">
             <h4 className="text-xs font-bold text-emerald-400 uppercase tracking-wider mb-3">
-              3. SAP Status & Phase Relokasi
+              3. SAP Status, Kalender SAP & Phase Relokasi
             </h4>
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
               <div>
                 <label className="text-[11px] font-semibold text-slate-300 block mb-1">
                   SAP Status
                 </label>
                 <select
-                  value={formData.sap || 'UP'}
+                  value={formData.sap || 'Not Yet'}
                   onChange={(e) => setFormData({ ...formData, sap: e.target.value as SAPStatus })}
-                  className="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-xs text-slate-200 focus:outline-none focus:border-blue-500"
+                  className="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-xs text-slate-200 focus:outline-none focus:border-blue-500 font-medium"
                 >
-                  <option value="UP">UP (Uploaded / Approved)</option>
-                  <option value="NY">NY (Not Yet)</option>
+                  <option value="Not Yet">Not Yet</option>
+                  <option value="Submit">Submit</option>
+                  <option value="Approval Release">Approval Release</option>
                 </select>
+              </div>
+
+              <div>
+                <label className="text-[11px] font-semibold text-cyan-300 flex items-center gap-1 mb-1">
+                  <Calendar className="w-3.5 h-3.5 text-cyan-400" />
+                  Submit SAP
+                </label>
+                <input
+                  type="date"
+                  value={formData.sapSubmitDate || ''}
+                  onChange={(e) => setFormData({ ...formData, sapSubmitDate: e.target.value })}
+                  className="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-xs text-slate-200 focus:outline-none focus:border-cyan-500 font-mono"
+                />
+              </div>
+
+              <div>
+                <label className="text-[11px] font-semibold text-emerald-300 flex items-center gap-1 mb-1">
+                  <Calendar className="w-3.5 h-3.5 text-emerald-400" />
+                  Release SAP
+                </label>
+                <input
+                  type="date"
+                  value={formData.sapReleaseDate || ''}
+                  onChange={(e) => setFormData({ ...formData, sapReleaseDate: e.target.value })}
+                  className="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-xs text-slate-200 focus:outline-none focus:border-emerald-500 font-mono"
+                />
               </div>
 
               <div>
@@ -865,7 +1200,7 @@ export const ProjectModal: FC<ProjectModalProps> = ({
               );
             })()}
 
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3">
               <div>
                 <label className="text-[11px] font-semibold text-slate-300 block mb-1">
                   CO Activity
@@ -920,16 +1255,32 @@ export const ProjectModal: FC<ProjectModalProps> = ({
                   PO Status
                 </label>
                 <select
-                  value={formData.poStatus || 'RELEASED'}
+                  value={formData.poStatus || 'Not Yet'}
                   onChange={(e) =>
                     setFormData({ ...formData, poStatus: e.target.value as POStatus })
                   }
-                  className="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-xs text-slate-200 focus:outline-none focus:border-blue-500"
+                  className="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-xs text-slate-200 focus:outline-none focus:border-blue-500 font-medium"
                 >
-                  <option value="RELEASED">RELEASED</option>
-                  <option value="N/A">N/A</option>
-                  <option value="Pending">Pending</option>
+                  <option value="Not Yet">Not Yet</option>
+                  <option value="Submit">Submit</option>
+                  <option value="Approval">Approval</option>
+                  <option value="Release">Release</option>
                 </select>
+              </div>
+
+              <div>
+                <label className="text-[11px] font-semibold text-emerald-300 flex items-center gap-1 mb-1">
+                  <Calendar className="w-3.5 h-3.5 text-emerald-400" />
+                  Release PO (Kalender)
+                </label>
+                <input
+                  type="date"
+                  value={formData.poReleaseDate || ''}
+                  onChange={(e) =>
+                    setFormData({ ...formData, poReleaseDate: e.target.value })
+                  }
+                  className="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-xs text-slate-200 focus:outline-none focus:border-emerald-500 font-mono"
+                />
               </div>
             </div>
           </div>
